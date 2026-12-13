@@ -88,7 +88,7 @@
                     <!-- Smart folders: saved searches across every folder. -->
                     <StackPanel x:Name="SmartSection" Spacing="2">
                         <Grid Margin="10,0,4,0">
-                            <TextBlock Text="Smart folders" FontSize="12" VerticalAlignment="Center"
+                            <TextBlock Text="SMART FOLDERS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" VerticalAlignment="Center"
                                        Foreground="{ThemeResource AppTextSecondaryBrush}" />
                             <Button x:Name="NewSmartFolderBtn"
                                     HorizontalAlignment="Right"
@@ -110,7 +110,7 @@
 
                     <!-- Tags: a filter across every folder. Hidden until a note has a tag. -->
                     <StackPanel x:Name="TagSection" Visibility="Collapsed" Spacing="2">
-                        <TextBlock Text="Tags" FontSize="12" Margin="10,2,0,2"
+                        <TextBlock Text="TAGS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Margin="10,2,0,2"
                                    Foreground="{ThemeResource AppTextSecondaryBrush}" />
                         <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="TagList" Spacing="1" />
@@ -128,78 +128,186 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- "Folders" header with a small + to create one -->
+                    <!-- Header: ⋯ opens or closes every folder, + makes a new one. -->
                     <Grid Grid.Row="0" Margin="18,2,12,2">
-                        <TextBlock Text="Folders" FontSize="12"
+                        <TextBlock Text="FOLDERS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30"
                                    VerticalAlignment="Center"
                                    Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                        <Button x:Name="NewFolderBtn"
-                                HorizontalAlignment="Right"
-                                Background="Transparent" BorderThickness="0"
-                                CornerRadius="6" Padding="6,4"
-                                ToolTipService.ToolTip="New folder" AutomationProperties.Name="New folder">
-                            <FontIcon Glyph="&#xE145;" FontSize="18"
-                                      FontFamily="{StaticResource MaterialIconsFamily}"
-                                      Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                        </Button>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="FoldersMoreBtn" Visibility="Collapsed"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="6" Padding="4"
+                                    ToolTipService.ToolTip="Open or close all folders" AutomationProperties.Name="Open or close all folders">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuFlyoutItem x:Name="ExpandFoldersItem" Text="Expand all" />
+                                        <MenuFlyoutItem x:Name="CollapseFoldersItem" Text="Collapse all" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                                <FontIcon Glyph="&#xE5D3;" FontSize="18"
+                                          FontFamily="{StaticResource MaterialIconsFamily}"
+                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            </Button>
+                            <Button x:Name="NewFolderBtn"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="6" Padding="6,4"
+                                    ToolTipService.ToolTip="New folder" AutomationProperties.Name="New folder">
+                                <FontIcon Glyph="&#xE145;" FontSize="18"
+                                          FontFamily="{StaticResource MaterialIconsFamily}"
+                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            </Button>
+                        </StackPanel>
                     </Grid>
 
+                    <!-- Each row: lines down from the arrows of the folders it is in, its own
+                         arrow, icon and name. The sizes are worked out in FolderTreeItem.
+                         Set with Margin: TreeView ignores its own Padding. -->
                     <TreeView x:Name="FolderTree"
                               Grid.Row="1"
                               SelectionMode="Single"
-                              Padding="4,2,4,8"
+                              Margin="8,2,8,0"
                               AllowDrop="True">
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem">
-                                <Setter Property="MinHeight" Value="40" />
+                                <Setter Property="MinHeight" Value="32" />
                                 <Setter Property="Padding" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TreeViewItem">
+                                            <Grid x:Name="ContentPresenterGrid" Background="Transparent">
+                                                <VisualStateManager.VisualStateGroups>
+                                                    <VisualStateGroup x:Name="CommonStates">
+                                                    <VisualState x:Name="Normal" />
+                                                    <VisualState x:Name="PointerOver">
+                                                        <VisualState.Setters>
+                                                            <Setter Target="RowBackground.Background" Value="{ThemeResource SidebarHoverBrush}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="Pressed">
+                                                        <VisualState.Setters>
+                                                            <Setter Target="RowBackground.Background" Value="{ThemeResource SidebarSelectedBrush}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="Selected">
+                                                        <VisualState.Setters>
+                                                            <Setter Target="RowBackground.Background" Value="{ThemeResource SidebarSelectedBrush}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="PointerOverSelected">
+                                                        <VisualState.Setters>
+                                                            <Setter Target="RowBackground.Background" Value="{ThemeResource SidebarSelectedBrush}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="PressedSelected">
+                                                        <VisualState.Setters>
+                                                            <Setter Target="RowBackground.Background" Value="{ThemeResource SidebarSelectedBrush}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="SelectedDisabled">
+                                                        <VisualState.Setters>
+                                                            <Setter Target="RowBackground.Background" Value="{ThemeResource SidebarSelectedBrush}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                    </VisualStateGroup>
+                                                </VisualStateManager.VisualStateGroups>
+                                                <Border x:Name="RowBackground" Margin="{Binding Content.BackgroundMargin}" CornerRadius="6" />
+                                                <ContentPresenter x:Name="ContentPresenter"
+                                                                  Content="{TemplateBinding Content}"
+                                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                                  Foreground="{TemplateBinding Foreground}"
+                                                                  Margin="{TemplateBinding Padding}"
+                                                                  HorizontalContentAlignment="Stretch"
+                                                                  VerticalContentAlignment="Stretch" />
+                                                <!-- TreeView's own arrow. The row has one of its own. -->
+                                                <Grid x:Name="ExpandCollapseChevron" Width="0" IsHitTestVisible="False" />
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
                             </Style>
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
                             <DataTemplate>
                                 <!-- Transparent background so hover fires across the whole row. -->
-                                <Grid Padding="0,2,4,2" Background="Transparent"
+                                <Grid Height="32" Background="Transparent"
                                       PointerEntered="FolderRow_PointerEntered"
                                       PointerExited="FolderRow_PointerExited">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <!-- No negative margin: it pulled the icon into the expand
-                                         arrow's slot, so the arrow drew inside parent folders' icons. -->
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
-                                        <FontIcon Glyph="{Binding Content.Glyph}" FontSize="18"
+                                    <ItemsControl ItemsSource="{Binding Content.Levels}" Margin="18,0,0,0"
+                                                  IsHitTestVisible="False" IsTabStop="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Rectangle Width="1" Height="32" Margin="0,0,21,0"
+                                                           Fill="{ThemeResource SidebarLineBrush}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid Padding="{Binding Content.Indent}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Click="FolderToggle_Click"
+                                                Visibility="{Binding Content.ToggleVisibility}"
+                                                Width="20" Height="24" Padding="0"
+                                                Background="Transparent" BorderThickness="0" CornerRadius="4"
+                                                VerticalAlignment="Center" IsTabStop="False"
+                                                AutomationProperties.Name="Show or hide subfolders">
+                                            <FontIcon Glyph="{Binding Content.ToggleGlyph}" FontSize="16"
+                                                      FontFamily="{StaticResource MaterialIconsFamily}"
+                                                      Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                        </Button>
+                                        <FontIcon Grid.Column="1" Margin="{Binding Content.IconMargin}"
+                                                  Glyph="{Binding Content.Glyph}" FontSize="18"
                                                   FontFamily="{StaticResource MaterialIconsFamily}"
                                                   Foreground="{Binding Content.ColorBrush}" />
-                                        <TextBlock Text="{Binding Content.Name}"
-                                                   FontSize="14"
+                                        <!-- Reaches under the buttons until they show. -->
+                                        <TextBlock x:Name="RowName" Grid.Column="2" Grid.ColumnSpan="2" Margin="9,0,4,0"
+                                                   Text="{Binding Content.Name}"
+                                                   FontSize="14" FontWeight="{Binding Content.NameWeight}"
                                                    TextTrimming="CharacterEllipsis"
+                                                   IsTextTrimmedChanged="FolderName_IsTextTrimmedChanged"
                                                    Foreground="{ThemeResource AppTextPrimaryBrush}"
                                                    VerticalAlignment="Center" />
-                                    </StackPanel>
-                                    <!-- Note count, swapped for the ⋯ button while hovered. -->
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Content.CountText}"
-                                               FontSize="12" Margin="0,0,8,0"
-                                               VerticalAlignment="Center" HorizontalAlignment="Right"
-                                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                    <Button Grid.Column="1"
-                                            Click="FolderMoreBtn_Click"
-                                            Opacity="0"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Padding="6,2"
-                                            CornerRadius="6"
-                                            VerticalAlignment="Center"
-                                            ToolTipService.ToolTip="Folder options" AutomationProperties.Name="Folder options">
-                                        <FontIcon Glyph="&#xE5D3;" FontSize="18"
-                                                  FontFamily="{StaticResource MaterialIconsFamily}"
-                                                  Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                    </Button>
+                                        <!-- Shown while the row is hovered; a right-click opens the same menu as ⋯. -->
+                                        <StackPanel x:Name="RowActions" Grid.Column="3" Orientation="Horizontal"
+                                                    Opacity="0" IsHitTestVisible="False" VerticalAlignment="Center">
+                                            <Button Click="FolderAddBtn_Click"
+                                                    Width="24" Height="24" Padding="0"
+                                                    Background="Transparent" BorderThickness="0" CornerRadius="6"
+                                                    IsTabStop="False"
+                                                    ToolTipService.ToolTip="New subfolder" AutomationProperties.Name="New subfolder">
+                                                <FontIcon Glyph="&#xE145;" FontSize="18"
+                                                          FontFamily="{StaticResource MaterialIconsFamily}"
+                                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                            </Button>
+                                            <Button Click="FolderMoreBtn_Click"
+                                                    Width="24" Height="24" Padding="0"
+                                                    Background="Transparent" BorderThickness="0" CornerRadius="6"
+                                                    ToolTipService.ToolTip="Folder options" AutomationProperties.Name="Folder options">
+                                                <FontIcon Glyph="&#xE5D3;" FontSize="18"
+                                                          FontFamily="{StaticResource MaterialIconsFamily}"
+                                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
                                 </Grid>
                             </DataTemplate>
                         </TreeView.ItemTemplate>
                     </TreeView>
+                    <TextBlock x:Name="NoFoldersHint" Grid.Row="1" Visibility="Collapsed"
+                               Text="Keep notes that belong together in a folder. Press + to make one."
+                               FontSize="12" TextWrapping="Wrap" Margin="18,6,18,0" VerticalAlignment="Top"
+                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
                 </Grid>
 
                 <!-- Bottom: Settings + warning indicator -->
@@ -596,6 +704,41 @@
 
                     <!-- Notes grid -->
                     <ScrollViewer Grid.Row="1" Padding="24,12,24,24">
+                        <StackPanel>
+                        <!-- The folders inside the open one, as wide as the note cards below. -->
+                        <ItemsRepeater x:Name="SubfolderList" Visibility="Collapsed" Margin="0,0,0,16">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MinItemWidth="176" MinItemHeight="52" ItemsStretch="None"
+                                                   MinColumnSpacing="12" MinRowSpacing="12" ItemsJustification="Start" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Width="176" Height="52" Padding="14,0,12,0" CornerRadius="12"
+                                            Background="{ThemeResource AppSurfaceBrush}"
+                                            BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1"
+                                            HorizontalContentAlignment="Stretch"
+                                            AutomationProperties.Name="{Binding Name}"
+                                            Click="Subfolder_Click" RightTapped="Subfolder_RightTapped"
+                                            AllowDrop="True" DragOver="Subfolder_DragOver" Drop="Subfolder_Drop">
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <FontIcon Glyph="{Binding Glyph}" FontSize="20"
+                                                      FontFamily="{StaticResource MaterialIconsFamily}"
+                                                      Foreground="{Binding ColorBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}"
+                                                       FontSize="13" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       IsTextTrimmedChanged="FolderName_IsTextTrimmedChanged"
+                                                       Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
                         <GridView x:Name="RecentList"
                                   SelectionMode="None"
                                   IsItemClickEnabled="True"
@@ -736,6 +879,7 @@
                                 </DataTemplate>
                             </GridView.ItemTemplate>
                         </GridView>
+                        </StackPanel>
                     </ScrollViewer>
 
                 </Grid>

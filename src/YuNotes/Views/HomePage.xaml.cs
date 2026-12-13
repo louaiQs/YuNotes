@@ -23,23 +23,55 @@ public sealed class FolderTreeItem : System.ComponentModel.INotifyPropertyChange
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Path { get; set; } = "";
-    public bool IsSelected { get; set; }
-    public string Glyph => IsSelected ? "" : "";
-    public Brush ColorBrush { get; set; } = new SolidColorBrush(Microsoft.UI.Colors.Gray);
-    // Notes in this folder and its subfolders; updated in place after moves so
-    // the sidebar count stays right without rebuilding the tree.
-    private int _noteCount;
-    public int NoteCount
+    /// <summary>How many folders this one is in.</summary>
+    public int Depth { get; set; }
+    /// <summary>One entry per folder this one is in; each draws a line.</summary>
+    public int[] Levels => new int[Depth];
+    /// <summary>
+    /// Set when this folder or one beside it has subfolders: then all of them get an
+    /// arrow. Without any, the icons take its place, right beside the line.
+    /// </summary>
+    public bool HasArrow { get; set; }
+
+    // One level is 22 wide, so the arrow of a subfolder sits under the icon of its
+    // folder, and a line (at 18) runs down from the middle of an arrow.
+    private const double Level = 22;
+    public Thickness Indent => new(9 + Depth * Level, 0, 8, 0);
+    public Thickness IconMargin => new(HasArrow ? 3 : 1, 0, 0, 0);
+    // Starts after the lines, so they are not drawn across it.
+    public Thickness BackgroundMargin => new(Depth == 0 ? 0 : Depth * Level + 1, 1, 0, 1);
+    // Changed in place, so the list keeps its scroll position and focus on a click.
+    private bool _isSelected;
+    public bool IsSelected
     {
-        get => _noteCount;
+        get => _isSelected;
         set
         {
-            if (_noteCount == value) return;
-            _noteCount = value;
-            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CountText)));
+            if (_isSelected == value) return;
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(NameWeight)));
         }
     }
-    public string CountText => _noteCount > 0 ? _noteCount.ToString() : "";
+    public string Glyph => HasSubfolders && _isOpen ? "\uE2C8" : "\uE2C7";   // an open and a closed folder
+
+    public bool HasSubfolders { get; set; }
+    private bool _isOpen = true;
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set
+        {
+            if (_isOpen == value) return;
+            _isOpen = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(ToggleGlyph)));
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Glyph)));
+        }
+    }
+    public string ToggleGlyph => HasSubfolders && _isOpen ? "\uE5CF" : "\uE5CC";
+    public Visibility ToggleVisibility => HasArrow ? Visibility.Visible : Visibility.Collapsed;
+
+    public Windows.UI.Text.FontWeight NameWeight => new() { Weight = (ushort)(_isSelected ? 600 : 400) };
+    public Brush ColorBrush { get; set; } = new SolidColorBrush(Microsoft.UI.Colors.Gray);
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 }
 
@@ -175,9 +207,13 @@ public sealed partial class HomePage : Page
 
         // Folder section
         NewFolderBtn.Click += async (_, __) => await CreateFolderAsync();
+        ExpandFoldersItem.Click   += (_, __) => SetAllFoldersOpen(true);
+        CollapseFoldersItem.Click += (_, __) => SetAllFoldersOpen(false);
 
         // TreeView events
         FolderTree.ItemInvoked   += FolderTree_ItemInvoked;
+        FolderTree.Expanding     += (_, e) => KeepFolderOpen(e.Node, true);
+        FolderTree.Collapsed     += (_, e) => KeepFolderOpen(e.Node, false);
         // Use handledEventsToo so the right-tap still reaches us even when a
         // TreeViewItem marks the event handled before it bubbles up.
         FolderTree.AddHandler(UIElement.RightTappedEvent,
@@ -339,30 +375,36 @@ public sealed partial class HomePage : Page
         _activeSmartId = null;
         ApplyNavSelection();
         SectionTitle.Text = Path.GetFileName(folderPath);
-        // Rebuild so IsSelected (and therefore the glyph) reflects the new selection.
-        LoadFolderTree();
+        if (!Directory.Exists(folderPath)) LoadFolderTree();   // removed outside YuNotes
         Refresh();
     }
 
-    private bool SelectTreeNode(IList<TreeViewNode> nodes, string path)
+    // Marks the open folder in the sidebar, or none when something else is open.
+    private void ShowSelectedFolder(bool reveal = false)
     {
-        foreach (var node in nodes)
+        TreeViewNode? selected = null;
+        void Walk(IList<TreeViewNode> nodes)
         {
-            if (node.Content is FolderTreeItem item &&
-                string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase))
+            foreach (var node in nodes)
             {
-                FolderTree.SelectedNode = node;
-                return true;
+                if (node.Content is FolderTreeItem item)
+                {
+                    item.IsSelected = string.Equals(item.Path, _selectedFolderPath, StringComparison.OrdinalIgnoreCase);
+                    if (item.IsSelected) selected = node;
+                }
+                Walk(node.Children);
             }
-            if (node.HasUnrealizedChildren || node.Children.Count > 0)
-                if (SelectTreeNode(node.Children, path)) return true;
         }
-        return false;
+        Walk(FolderTree.RootNodes);
+        if (!ReferenceEquals(FolderTree.SelectedNode, selected)) FolderTree.SelectedNode = selected;
+        // Opened from the main view while its place in the sidebar is folded away.
+        if (reveal)
+            for (var up = selected?.Parent; up?.Content is FolderTreeItem; up = up.Parent) up.IsExpanded = true;
     }
 
     private void ApplyNavSelection()
     {
-        var accent = (Brush)Application.Current.Resources["AppSurfaceVariantBrush"];
+        var accent = (Brush)Application.Current.Resources["SidebarSelectedBrush"];
         var none   = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
         bool allNotes = _activeSection == NavSection.AllNotes && _activeTag is null && _activeSmartId is null;
@@ -376,6 +418,7 @@ public sealed partial class HomePage : Page
         AllNotesLabel.FontWeight = allNotes
             ? new Windows.UI.Text.FontWeight { Weight = 600 }
             : new Windows.UI.Text.FontWeight { Weight = 400 };
+        ShowSelectedFolder();
     }
 
     // Clicking the active sort option flips its direction; picking another
@@ -476,19 +519,20 @@ public sealed partial class HomePage : Page
                   i.Tags.Any(t => t.Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
         }
         RecentList.ItemsSource = shown;
+        int folders = ShowSubfolders();
 
         if (q.Length > 0)
         {
             EmptyHintTitle.Text    = "No matching notes";
             EmptyHintSubtitle.Text = $"Nothing matches \"{q}\".";
-            EmptyHint.Visibility   = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            EmptyHint.Visibility   = shown.Count + folders == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateContentResults();
         }
         else
         {
             EmptyHintTitle.Text    = _emptyTitle;
             EmptyHintSubtitle.Text = _emptySubtitle;
-            EmptyHint.Visibility   = _allItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            EmptyHint.Visibility   = _allItems.Count + folders == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateContentResults();
         }
         UpdateContinueRow();
@@ -677,7 +721,6 @@ public sealed partial class HomePage : Page
 
     private void Refresh()
     {
-        UpdateFolderCounts();
         RebuildTagList();
         RebuildSmartFolderList();
 

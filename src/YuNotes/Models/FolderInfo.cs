@@ -11,6 +11,8 @@ public sealed class FolderInfo
     // "#RRGGBB" from FolderColors.Palette. Null on folders saved before colors
     // existed; the home page assigns one the next time it syncs the registry.
     public string? Color { get; set; }
+    // Its subfolders are hidden in the sidebar.
+    public bool Collapsed { get; set; }
     // Template new notes in this folder start with: a TemplateKind name
     // ("Grid") or "custom:<id>" for a template from the TemplateLibrary.
     // Null = Blank, like everywhere else.
@@ -46,6 +48,11 @@ public static class FolderColors
         for (int i = 1; i < counts.Length; i++) if (counts[i] < counts[best]) best = i;
         return Palette[best].Hex;
     }
+
+    // A subfolder starts in the color of its folder, so what belongs together
+    // looks it. Top folders get the color used least among themselves.
+    public static string ForNew(System.Collections.Generic.IEnumerable<FolderInfo> existing, FolderInfo? parent) =>
+        parent?.Color ?? NextFor(System.Linq.Enumerable.Where(existing, f => f.ParentId is null));
 
     public static Windows.UI.Color Parse(string? hex, byte alpha = 255)
     {

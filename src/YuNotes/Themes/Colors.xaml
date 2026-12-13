@@ -17,6 +17,10 @@
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FF1B1F2A" />
             <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FF5B6172" />
             <SolidColorBrush x:Key="AppBorderBrush" Color="#C8E3E5EC" />
+            <!-- Sidebar rows, and the lines that join subfolders to their folder. -->
+            <SolidColorBrush x:Key="SidebarHoverBrush" Color="#FFE9EAEE" />
+            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FFDFE1E8" />
+            <SolidColorBrush x:Key="SidebarLineBrush" Color="#FFCDD0D8" />
             <SolidColorBrush x:Key="AppSeparatorBrush" Color="#60000000" />
             <!-- Soft hairline for window chrome (top/status bars) that sit on the
                  window Mica rather than a solid surface. -->
@@ -90,6 +94,10 @@
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FFF1F2F6" />
             <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FFA2A8B9" />
             <SolidColorBrush x:Key="AppBorderBrush" Color="#C82A2E39" />
+            <!-- Sidebar rows, and the lines that join subfolders to their folder. -->
+            <SolidColorBrush x:Key="SidebarHoverBrush" Color="#FF2B2B30" />
+            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FF35353E" />
+            <SolidColorBrush x:Key="SidebarLineBrush" Color="#FF414147" />
             <SolidColorBrush x:Key="AppSeparatorBrush" Color="#70FFFFFF" />
             <SolidColorBrush x:Key="AppChromeHairlineBrush" Color="#20FFFFFF" />
             <SolidColorBrush x:Key="PageSeparatorBrush" Color="#FF3D4255" />
@@ -147,6 +155,10 @@
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <!-- Sidebar rows, and the lines that join subfolders to their folder. -->
+            <SolidColorBrush x:Key="SidebarHoverBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SidebarLineBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppSeparatorBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppChromeHairlineBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="PageSeparatorBrush" Color="{ThemeResource SystemColorWindowTextColor}" />

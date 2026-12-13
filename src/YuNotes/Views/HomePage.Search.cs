@@ -159,7 +159,7 @@ public sealed partial class HomePage
     {
         if (SearchBox.Text.Trim().Length == 0) return;
         var shown = RecentList.ItemsSource as System.Collections.ICollection;
-        EmptyHint.Visibility = (shown?.Count ?? 0) == 0 && _contentHitCount == 0
+        EmptyHint.Visibility = (shown?.Count ?? 0) == 0 && SubfolderList.Visibility == Visibility.Collapsed && _contentHitCount == 0
             ? Visibility.Visible : Visibility.Collapsed;
     }
 

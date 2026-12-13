@@ -95,7 +95,7 @@ public sealed partial class HomePage
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 7, 10, 7),
-                Background = active ? (Brush)res["AppSurfaceVariantBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = active ? (Brush)res["SidebarSelectedBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn,
                 count is int n ? $"Smart folder {f.Name}, {n} {(n == 1 ? "note" : "notes")}" : $"Smart folder {f.Name}");

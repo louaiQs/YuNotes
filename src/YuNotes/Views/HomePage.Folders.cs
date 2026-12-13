@@ -28,25 +28,28 @@ public sealed partial class HomePage
         FolderTree.RootNodes.Clear();
 
         var rootFolder = App.Services.Settings.Current.DocumentsFolder;
+        NoFoldersHint.Visibility = Visibility.Collapsed;
         if (!Directory.Exists(rootFolder)) return;
 
         // Keep the registry in sync with the actual filesystem before building the tree.
-        SyncFolderRegistry(rootFolder, parentId: null);
+        SyncFolderRegistry(rootFolder, parent: null);
         App.Services.Settings.Save();
 
         foreach (var dir in Directory.GetDirectories(rootFolder)
                                      .Where(d => !IsSystemFolder(d))
                                      .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
         {
-            FolderTree.RootNodes.Add(BuildFolderNode(dir));
+            FolderTree.RootNodes.Add(BuildFolderNode(dir, depth: 0));
         }
 
-        // Re-apply selection highlight if a folder is already selected.
-        if (_selectedFolderPath is not null)
-            SelectTreeNode(FolderTree.RootNodes, _selectedFolderPath);
+        ShowArrows(FolderTree.RootNodes);
+
+        if (FolderTree.RootNodes.Count == 0) NoFoldersHint.Visibility = Visibility.Visible;
+        FoldersMoreBtn.Visibility = FolderTree.RootNodes.Any(n => n.Children.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+        ShowSelectedFolder();
     }
 
-    private TreeViewNode BuildFolderNode(string dirPath)
+    private TreeViewNode BuildFolderNode(string dirPath, int depth)
     {
         var name = Path.GetFileName(dirPath)!;
         var info = App.Services.Settings.Current.Folders
@@ -57,24 +60,66 @@ public sealed partial class HomePage
             Id         = info?.Id ?? Guid.NewGuid().ToString("N"),
             Name       = name,
             Path       = dirPath,
-            IsSelected = string.Equals(dirPath, _selectedFolderPath, StringComparison.OrdinalIgnoreCase),
+            Depth      = depth,
             ColorBrush = new SolidColorBrush(FolderColors.Parse(info?.Color)),
-            NoteCount  = CountNotes(dirPath)
         };
-        var node = new TreeViewNode { Content = item, IsExpanded = true };
+        item.IsOpen = info?.Collapsed != true;
+        var node = new TreeViewNode { Content = item, IsExpanded = item.IsOpen };
 
         foreach (var sub in Directory.GetDirectories(dirPath)
                                      .Where(d => !IsSystemFolder(d))
                                      .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
         {
-            node.Children.Add(BuildFolderNode(sub));
+            node.Children.Add(BuildFolderNode(sub, depth + 1));
         }
+        item.HasSubfolders = node.Children.Count > 0;
+        ShowArrows(node.Children);
         return node;
     }
 
-    // Adds any filesystem folders missing from the registry; removes stale entries.
-    private static void SyncFolderRegistry(string parentDir, string? parentId)
+    // Folders side by side all have an arrow or none does, so their icons stay in one column.
+    private static void ShowArrows(IList<TreeViewNode> siblings)
     {
+        bool any = siblings.Any(n => n.Children.Count > 0);
+        foreach (var n in siblings)
+            if (n.Content is FolderTreeItem item) item.HasArrow = any;
+    }
+
+    private void SetAllFoldersOpen(bool open)
+    {
+        foreach (var f in App.Services.Settings.Current.Folders)
+            if (Subfolders(f.Path).Count > 0) f.Collapsed = !open;
+        App.Services.Settings.Save();
+        LoadFolderTree();
+    }
+
+    // A folder stays open or closed the way it was left, also after a restart.
+    private static void KeepFolderOpen(TreeViewNode node, bool open)
+    {
+        if (node.Content is not FolderTreeItem item) return;
+        item.IsOpen = open;
+        var info = App.Services.Settings.Current.Folders.FirstOrDefault(f =>
+            string.Equals(f.Path, item.Path, StringComparison.OrdinalIgnoreCase));
+        if (info is null || info.Collapsed == !open) return;
+        info.Collapsed = !open;
+        App.Services.Settings.Save();
+    }
+
+    private void FolderToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: TreeViewNode node }) return;
+        if (node.Children.Count > 0) node.IsExpanded = !node.IsExpanded;
+        else if (node.Content is FolderTreeItem item) SelectFolder(item.Path);   // nothing to unfold: view it
+    }
+
+    // The whole name, when there isn't room for it in the row.
+    private void FolderName_IsTextTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs e) =>
+        ToolTipService.SetToolTip(sender, sender.IsTextTrimmed ? sender.Text : null);
+
+    // Adds any filesystem folders missing from the registry; removes stale entries.
+    private static void SyncFolderRegistry(string parentDir, FolderInfo? parent)
+    {
+        var parentId = parent?.Id;
         var settings = App.Services.Settings.Current;
         foreach (var dir in Directory.GetDirectories(parentDir).Where(d => !IsSystemFolder(d)))
         {
@@ -87,13 +132,13 @@ public sealed partial class HomePage
                     Name     = Path.GetFileName(dir)!,
                     Path     = dir,
                     ParentId = parentId,
-                    Color    = FolderColors.NextFor(settings.Folders)
+                    Color    = FolderColors.ForNew(settings.Folders, parent)
                 };
                 settings.Folders.Add(existing);
             }
             // Folders saved before colors existed get one now.
-            existing.Color ??= FolderColors.NextFor(settings.Folders);
-            SyncFolderRegistry(dir, existing.Id);
+            existing.Color ??= FolderColors.ForNew(settings.Folders, parent);
+            SyncFolderRegistry(dir, existing);
         }
         // Prune entries whose directories no longer exist under this parent.
         settings.Folders.RemoveAll(f =>
@@ -143,6 +188,12 @@ public sealed partial class HomePage
         BuildFolderMenu(item).ShowAt(fe);
     }
 
+    private async void FolderAddBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TreeViewNode { Content: FolderTreeItem item } })
+            await CreateFolderAsync(item.Path);
+    }
+
     private MenuFlyout BuildFolderMenu(FolderTreeItem item)
     {
         var flyout   = new MenuFlyout { ShouldConstrainToRootBounds = true };
@@ -173,6 +224,20 @@ public sealed partial class HomePage
             ci.Click += (_, __) => SetFolderColor(item.Path, hex);
             colorMenu.Items.Add(ci);
         }
+        var inside = Subfolders(item.Path);
+        if (current?.Color is { } own && inside.Any(f => !string.Equals(f.Color, own, StringComparison.OrdinalIgnoreCase)))
+        {
+            var same = new MenuFlyoutItem { Text = "Same for its subfolders" };
+            same.Click += (_, __) =>
+            {
+                foreach (var f in Subfolders(item.Path)) f.Color = own;
+                App.Services.Settings.Save();
+                LoadFolderTree();
+                Refresh();
+            };
+            colorMenu.Items.Add(new MenuFlyoutSeparator());
+            colorMenu.Items.Add(same);
+        }
         flyout.Items.Add(newSub);
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(rename);
@@ -182,6 +247,10 @@ public sealed partial class HomePage
         flyout.Items.Add(deleteFi);
         return flyout;
     }
+
+    private static List<FolderInfo> Subfolders(string folderPath) =>
+        App.Services.Settings.Current.Folders
+            .Where(f => f.Path.StartsWith(folderPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList();
 
     private void SetFolderColor(string folderPath, string hex)
     {
@@ -195,38 +264,16 @@ public sealed partial class HomePage
         Refresh();
     }
 
-    private static int CountNotes(string dirPath)
-    {
-        try { return GetAllNotePaths(dirPath).Count(); }
-        catch { return 0; }
-    }
-
-    // Recomputes the sidebar note counts after notes move around.
-    private void UpdateFolderCounts()
-    {
-        void Walk(IList<TreeViewNode> nodes)
-        {
-            foreach (var n in nodes)
-            {
-                if (n.Content is FolderTreeItem fi) fi.NoteCount = CountNotes(fi.Path);
-                Walk(n.Children);
-            }
-        }
-        Walk(FolderTree.RootNodes);
-    }
-
-    // Folder rows show their note count; on hover it gives way to the ⋯ button.
+    // The + and ⋯ buttons of a folder show while its row is hovered.
     private void FolderRow_PointerEntered(object sender, PointerRoutedEventArgs e) => SetFolderRowHover(sender, true);
     private void FolderRow_PointerExited(object sender, PointerRoutedEventArgs e)  => SetFolderRowHover(sender, false);
 
     private static void SetFolderRowHover(object sender, bool hover)
     {
-        if (sender is not Grid g) return;
-        foreach (var child in g.Children)
-        {
-            if (child is Button b) b.Opacity = hover ? 1 : 0;
-            else if (child is TextBlock t && Grid.GetColumn(t) == 1) t.Opacity = hover ? 0 : 1;
-        }
+        if (sender is not Grid g || g.FindName("RowActions") is not StackPanel actions) return;
+        actions.Opacity = hover ? 1 : 0;
+        actions.IsHitTestVisible = hover;
+        if (g.FindName("RowName") is TextBlock name) Grid.SetColumnSpan(name, hover ? 1 : 2);
     }
 
     // ── Drag-drop from notes grid onto folder tree ────────────────────────────
@@ -266,7 +313,72 @@ public sealed partial class HomePage
     {
         var targetPath = _dragTargetPath;
         _dragTargetPath = null;
-        if (targetPath is null) return;
+        if (targetPath is not null) await MoveDroppedNotesAsync(e, targetPath);
+    }
+
+    // ── The folders inside the open one, in the main view ─────────────────────
+
+    // Returns how many are shown. The search box narrows them by name.
+    private int ShowSubfolders()
+    {
+        var open = _activeSection == NavSection.Folders ? _selectedFolderPath : null;
+        var q = SearchBox.Text.Trim();
+        var infos = App.Services.Settings.Current.Folders;
+        var items = new List<FolderTreeItem>();
+        if (open is not null && Directory.Exists(open))
+            foreach (var dir in Directory.GetDirectories(open)
+                                         .Where(d => !IsSystemFolder(d))
+                                         .Where(d => Path.GetFileName(d).Contains(q, StringComparison.CurrentCultureIgnoreCase))
+                                         .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
+            {
+                var info = infos.FirstOrDefault(f => string.Equals(f.Path, dir, StringComparison.OrdinalIgnoreCase));
+                items.Add(new FolderTreeItem
+                {
+                    Name = Path.GetFileName(dir), Path = dir,
+                    ColorBrush = new SolidColorBrush(FolderColors.Parse(info?.Color)),
+                });
+            }
+        SubfolderList.ItemsSource = items;
+        SubfolderList.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return items.Count;
+    }
+
+    private static FolderTreeItem? SubfolderOf(object sender) => (sender as FrameworkElement)?.DataContext as FolderTreeItem;
+
+    private void Subfolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (SubfolderOf(sender) is not { } item) return;
+        SelectFolder(item.Path);
+        ShowSelectedFolder(reveal: true);
+    }
+
+    private void Subfolder_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (SubfolderOf(sender) is not { } item) return;
+        BuildFolderMenu(item).ShowAt((FrameworkElement)sender, new FlyoutShowOptions { Position = e.GetPosition((UIElement)sender) });
+        e.Handled = true;
+    }
+
+    private void Subfolder_DragOver(object sender, DragEventArgs e)
+    {
+        bool fits = SubfolderOf(sender) is not null && e.DataView.Contains(StandardDataFormats.Text);
+        e.AcceptedOperation = fits ? DataPackageOperation.Move : DataPackageOperation.None;
+        if (fits)
+        {
+            e.DragUIOverride.Caption          = $"Move to \"{SubfolderOf(sender)!.Name}\"";
+            e.DragUIOverride.IsCaptionVisible = true;
+            e.DragUIOverride.IsContentVisible = false;
+        }
+        e.Handled = true;
+    }
+
+    private async void Subfolder_Drop(object sender, DragEventArgs e)
+    {
+        if (SubfolderOf(sender) is { } item) await MoveDroppedNotesAsync(e, item.Path);
+    }
+
+    private async Task MoveDroppedNotesAsync(DragEventArgs e, string targetPath)
+    {
         if (!e.DataView.Contains(StandardDataFormats.Text)) return;
 
         var text  = await e.DataView.GetTextAsync();
@@ -327,9 +439,11 @@ public sealed partial class HomePage
     private async Task CreateFolderAsync(string? parentPath = null)
     {
         var box = new TextBox { PlaceholderText = "Folder name", Width = 260 };
+        // Inside a folder from its own + or menu; the + of the header makes a top-level one.
+        var inside = parentPath;
         var dlg = new ContentDialog
         {
-            Title = "New folder", Content = box,
+            Title = inside is null ? "New folder" : $"New folder in “{Path.GetFileName(inside)}”", Content = box,
             PrimaryButtonText = "Create", CloseButtonText = "Cancel",
             XamlRoot = this.XamlRoot
         };
@@ -338,12 +452,7 @@ public sealed partial class HomePage
         var name = box.Text?.Trim();
         if (string.IsNullOrEmpty(name)) return;
 
-        // Create inside selected subfolder if invoked from its context menu,
-        // otherwise inside the currently selected folder (or root).
-        var parent = parentPath
-            ?? (_activeSection == NavSection.Folders && _selectedFolderPath is not null
-                ? _selectedFolderPath
-                : App.Services.Settings.Current.DocumentsFolder);
+        var parent = inside ?? App.Services.Settings.Current.DocumentsFolder;
 
         var safeName = string.Join("_", name.Split(Path.GetInvalidFileNameChars()));
         var dirPath  = Path.Combine(parent, safeName);
@@ -358,11 +467,13 @@ public sealed partial class HomePage
                 Name     = name,
                 Path     = dirPath,
                 ParentId = parentInfo?.Id,
-                Color    = FolderColors.NextFor(App.Services.Settings.Current.Folders)
+                Color    = FolderColors.ForNew(App.Services.Settings.Current.Folders, parentInfo)
             });
+            if (parentInfo is not null) parentInfo.Collapsed = false;   // so the new one shows
             App.Services.Settings.Save();
 
             LoadFolderTree();
+            Refresh();   // it may belong in the main view too
         }
         catch (Exception ex) { await ShowDialogAsync("Could not create folder", ex.Message); }
     }
