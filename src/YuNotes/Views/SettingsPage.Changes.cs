@@ -166,6 +166,9 @@ public sealed partial class SettingsPage
         ["autosavedelay"] = (s => $"{s.AutosaveDelaySeconds:0.##}", s => s.AutosaveDelaySeconds = D.AutosaveDelaySeconds),
         ["autoupdate"]    = (s => $"{s.AutoUpdateEnabled}", s => s.AutoUpdateEnabled = D.AutoUpdateEnabled),
         ["emulatetip"]    = (s => $"{s.EmulateTipOnButtonPress}", s => s.EmulateTipOnButtonPress = D.EmulateTipOnButtonPress),
+        ["aienabled"]     = (s => $"{s.AiEnabled}", s => s.AiEnabled = D.AiEnabled),
+        ["ailimit"]       = (s => $"{s.AiMonthlyLimit:0.##}", s => s.AiMonthlyLimit = D.AiMonthlyLimit),
+        ["aitape"]        = (s => $"{s.AiSeesTape}", s => s.AiSeesTape = D.AiSeesTape),
         ["hwlang"]        = (s => s.HandwritingLanguage ?? "", s => s.HandwritingLanguage = D.HandwritingLanguage),
     };
 

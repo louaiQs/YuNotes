@@ -28,7 +28,8 @@ Looking for something like Goodnotes or Notability on a Windows laptop or tablet
 - 🔎 **Search your handwriting.** Find a word in one note or in all of them, including PDF text.
 - 🧠 **Study from your notes.** Cover answers with tape, then quiz yourself or flip through flashcards.
 - 🔤 **Handwriting to text.** Lasso your writing and turn it into typed text.
-- 🔒 **Your notes stay yours.** They are files on your own PC. No account and no tracking.
+- ✨ **AI if you want it.** Connect your own ChatGPT, Gemini or Claude to get study cards, explanations and answers from your notes.
+- 🔒 **Your notes stay yours.** They are files on your own PC. No account and no tracking. AI only gets a page when you press a button.
 
 ## Download
 
@@ -61,6 +62,22 @@ Click a group to see everything in it.
 - Tape for studying: cover answers or key terms, tap a strip to reveal it and tap again to hide it (or cover / reveal everything at once); notes reopen fully covered, and exports show what's under the tape
 - Study mode for taped notes (**Study** in the title bar, or **F6**): a quiz that goes through the tape strips one at a time right on the page (**Space** shows the answer, **1** Again, **2** Got it), or flashcards made from the strips. Strips you miss get a red dot and come first next time
 - Pen button bindings: map barrel, eraser tip and top button to any tool
+
+</details>
+
+<details>
+<summary><b>✨ AI</b>: study cards, explain, check my work, ask your notes</summary>
+
+- Optional, and with your own account: click **AI** in the title bar and connect ChatGPT (sign in, or an API key), Gemini or Claude (API key). Using a key can cost money at that company; you can set a monthly limit
+- Study cards: AI suggests key terms and formulas, you untick what you don't want, and YuNotes covers the rest with tape
+- Explain: lasso anything and get it explained, simpler or with an example, and add the explanation to the page
+- Check my work: lasso an exercise you worked out; the first mistake is marked, with a hint before the fix, and you can check again after correcting it
+- Ask your notes (**Ctrl+J**): answers from this note or all of them, with numbers that mark the line they come from. It reads the page you're on first, and shows which pages came next
+- Summary page: adds a typed page with key ideas, formulas and what to review
+- Formulas in answers are typeset like in a textbook, in the panel and on the page
+- Read with AI in **Convert to text**: formulas and difficult handwriting, as text or LaTeX
+- Nothing is sent until you press a button, and the panel says what is sent and to whom. Keys are stored encrypted on your PC and are never part of a backup
+- AI can be wrong, so check its answers. To hide it completely: **Settings → AI**
 
 </details>
 
@@ -154,6 +171,9 @@ No, a mouse and keyboard work too. A pen feels best, because YuNotes uses its pr
 **Do my notes sync?**
 YuNotes has no sync of its own. Notes are files in `Documents\YuNotes`, and you can back everything up to one `.zip`.
 
+**Does YuNotes send my notes to an AI?**
+Only if you connect one, and only the pages needed when you press a button. They go straight from your PC to the company you chose, under its terms.
+
 **Does it run on Mac, iPad or Android?**
 No, only on Windows.
 
@@ -188,7 +208,7 @@ dotnet build src/YuNotes/YuNotes.csproj -c Debug -p:WindowsPackageType=None -p:O
 
 ### 🧪 Tests
 
-Unit tests cover the parts that don't need a window: the note file format and its upgrades, PDF saving, shape recognition, the pressure curve, search, smart folders, tags and inserted page space. They also run in CI before every release.
+Unit tests cover the parts that don't need a window: the note file format and its upgrades, PDF saving, shape recognition, the pressure curve, search, smart folders, tags, inserted page space and the AI features (without contacting any service). They also run in CI before every release.
 
 ```powershell
 dotnet test tests/YuNotes.Tests
@@ -202,6 +222,7 @@ dotnet test tests/YuNotes.Tests
 |------|----------|
 | Notes (`.yunote` files) | `%USERPROFILE%\Documents\YuNotes` |
 | App settings | `%LOCALAPPDATA%\YuNotes\settings.json` |
+| AI keys and sign-in (encrypted) | `%LOCALAPPDATA%\YuNotes\ai-credentials.bin` |
 | Pen / palm rejection / color presets | Settings page — gear icon, top right |
 
 ---
@@ -213,7 +234,7 @@ src/YuNotes/
 ├── Views/        HomePage · EditorPage · SettingsPage (each split into partial files by area)
 ├── Controls/     InkCanvasControl · PageCanvas (both split by area) · ColorPicker · WidthPicker · LiquidGlassBackdrop
 ├── Models/       Document · Stroke · ShapeGeometry · AppSettings
-├── Services/     DocumentService (SQLite) · PDF import/export · SearchIndex · VersionHistory · NoteTags · UpdateService
+├── Services/     DocumentService (SQLite) · PDF import/export · SearchIndex · VersionHistory · NoteTags · UpdateService · Ai/ (ChatGPT, Gemini, Claude)
 ├── Rendering/    Win2D page renderer · PDF vector writer
 ├── Input/        PalmRejection · PenButtonRouter · PressureCurve
 ├── Tools/        ITool + Pen · Highlighter · Eraser · Text · Image · Lasso · Rect · Shape · Laser

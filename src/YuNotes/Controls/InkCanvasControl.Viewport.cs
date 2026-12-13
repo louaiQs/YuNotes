@@ -397,6 +397,8 @@ public sealed partial class InkCanvasControl
         int attempts = 0;
         void Attempt()
         {
+            // Pages built a moment ago know their size but not their place yet.
+            Scroller.UpdateLayout();
             var pc = pageIndex < _pageCanvases.Count ? _pageCanvases[pageIndex] : null;
             if (pc is not null && pc.ActualHeight > 1 && Scroller.ViewportHeight > 1)
             {
@@ -441,14 +443,16 @@ public sealed partial class InkCanvasControl
 
     // Scrolls so a rect on a page (page coordinates) sits in the upper third
     // of the viewport, horizontally centered when the page is wider than it.
-    public void ScrollToRect(int pageIndex, Windows.Foundation.Rect rect, int attempt = 0)
+    // keepX: don't move the page sideways when the whole rect is already in view.
+    public void ScrollToRect(int pageIndex, Windows.Foundation.Rect rect, int attempt = 0, bool keepX = false)
     {
         if (pageIndex < 0 || pageIndex >= _pageCanvases.Count) return;
         var pc = _pageCanvases[pageIndex];
+        Scroller.UpdateLayout();   // pages built a moment ago have no place yet
         // Right after a note opens the pages aren't laid out yet; try again shortly.
         if ((pc.ActualHeight <= 1 || Scroller.ViewportHeight <= 1) && attempt < 40)
         {
-            DispatcherQueue.TryEnqueue(() => ScrollToRect(pageIndex, rect, attempt + 1));
+            DispatcherQueue.TryEnqueue(() => ScrollToRect(pageIndex, rect, attempt + 1, keepX));
             return;
         }
         try
@@ -456,6 +460,12 @@ public sealed partial class InkCanvasControl
             var pt = pc.TransformToVisual(Scroller).TransformPoint(new Windows.Foundation.Point(rect.X + rect.Width / 2, rect.Y));
             double y = Scroller.VerticalOffset + pt.Y - Scroller.ViewportHeight / 3;
             double x = Scroller.HorizontalOffset + pt.X - Scroller.ViewportWidth / 2;
+            if (keepX)
+            {
+                var all = pc.TransformToVisual(Scroller).TransformBounds(rect);
+                const double edge = 70;   // room for a toolbar docked at the side
+                if (all.Left >= edge && all.Right <= Scroller.ViewportWidth - edge) x = Scroller.HorizontalOffset;
+            }
             Scroller.ChangeView(Math.Max(0, x), Math.Max(0, y), null);
         }
         catch { ScrollToPage(pageIndex); }

@@ -240,7 +240,7 @@ public sealed partial class EditorPage : Page
         PageSelDeleteBtn.Click += async (_, __) => await DeleteSelectedPagesAsync();
         PageSelClearBtn.Click  += (_, __) => ClearPageSelection();
 
-        Canvas.ActivePageScrolled += (_, __) => { UpdatePagePanelHighlight(); SaveLastPage(); if (Canvas.HasSelection) PositionSelectionActions(); if (AreaActions.Visibility == Visibility.Visible) PositionAreaActions(); if (_presenting) UpdatePresentPageLabel(); };
+        Canvas.ActivePageScrolled += (_, __) => { UpdatePagePanelHighlight(); ShowAskOrder(); SaveLastPage(); if (Canvas.HasSelection) PositionSelectionActions(); if (AreaActions.Visibility == Visibility.Visible) PositionAreaActions(); if (_presenting) UpdatePresentPageLabel(); };
 
         SearchBtn.Click += (_, __) => OpenSearch();
         SearchCloseBtn.Click += (_, __) => CloseSearch();
@@ -283,6 +283,7 @@ public sealed partial class EditorPage : Page
         InitGoToPage();
         InitTopBarFit();
         InitStudy();
+        InitAi();
 
         ColorPicker.ColorChanged += (_, c) =>
         {
@@ -421,6 +422,7 @@ public sealed partial class EditorPage : Page
         SetWindowTitle("YuNotes");
         if (_presenting) ExitPresentation();
         ExitStudy();
+        CloseAi();
         Windows.ApplicationModel.DataTransfer.Clipboard.ContentChanged -= OnClipboardChanged;
         SaveView();
         SaveLastPage(force: true);
@@ -508,6 +510,7 @@ public sealed partial class EditorPage : Page
     // Opened from a search result on Home: show the same search here.
     private void RunPendingSearch()
     {
+        OnAiNoteChanged();
         if (_pendingSearch is not { } ps) return;
         OpenSearch();
         SearchBox.Text = ps.Query;
@@ -774,37 +777,49 @@ public sealed partial class EditorPage : Page
 
         ZoomPanel.Visibility = settings.HideZoomBar ? Visibility.Collapsed : Visibility.Visible;
 
-        // Extract selectable text from the source PDF, off the UI thread. The result
-        // is wired back into each NotePage so the Hand tool can hit-test against it
-        // and provide browser-style text selection over the PDF background.
-        if (d.SourcePdfBytes is { Length: > 0 } srcBytes)
+        LoadPdfText(d);
+    }
+
+    // The text of each note's source PDF, kept while the note is open.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Document, List<List<TextRun>>> s_pdfText = new();
+
+    // Extracts selectable text from the source PDF, off the UI thread, and wires
+    // it into each NotePage so the Hand tool can hit-test against it and provide
+    // browser-style text selection over the PDF background.
+    private void LoadPdfText(Document d)
+    {
+        if (s_pdfText.TryGetValue(d, out var known)) { FillPdfText(d, known); return; }
+        if (d.SourcePdfBytes is not { Length: > 0 } srcBytes) return;
+        _ = Task.Run(() =>
         {
-            var pages = d.Pages;
-            _ = Task.Run(() =>
+            var byPage = App.Services.PdfText.Extract(srcBytes);
+            DispatcherQueue.TryEnqueue(() =>
             {
-                var byPage = App.Services.PdfText.Extract(srcBytes);
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    foreach (var p in pages)
-                    {
-                        if (p.SourcePageIndex is int idx && idx >= 0 && idx < byPage.Count)
-                        {
-                            p.TextRuns.Clear();
-                            p.TextRuns.AddRange(byPage[idx]);
-                            // If the page has a left extension, the PDF is drawn at BackgroundLeft
-                            // in page-space — shift all text runs to match.
-                            if (p.BackgroundLeft > 0)
-                                foreach (var r in p.TextRuns) r.X += p.BackgroundLeft;
-                            // Likewise below space inserted into the page.
-                            if (PageGaps.Any(p))
-                                foreach (var r in p.TextRuns) r.Y = PageGaps.ToPage(p, r.Y);
-                        }
-                    }
-                    // PDF text arrived after the note opened: refresh an open search.
-                    if (SearchPanel.Visibility == Visibility.Visible && SearchBox.Text.Trim().Length > 0)
-                        RunSearch();
-                });
+                s_pdfText.AddOrUpdate(d, byPage);
+                FillPdfText(d, byPage);
+                // PDF text arrived after the note opened: refresh an open search.
+                if (SearchPanel.Visibility == Visibility.Visible && SearchBox.Text.Trim().Length > 0)
+                    RunSearch();
             });
+        });
+    }
+
+    private static void FillPdfText(Document d, List<List<TextRun>> byPage)
+    {
+        foreach (var p in d.Pages)
+        {
+            if (p.SourcePageIndex is not int idx || idx < 0 || idx >= byPage.Count) continue;
+            p.TextRuns.Clear();
+            foreach (var r in byPage[idx])
+                p.TextRuns.Add(new TextRun
+                {
+                    Text = r.Text, LineIndex = r.LineIndex, OrderInLine = r.OrderInLine, Width = r.Width, Height = r.Height,
+                    // If the page has a left extension, the PDF is drawn at BackgroundLeft
+                    // in page-space: shift all text runs to match. Likewise below space
+                    // inserted into the page.
+                    X = r.X + Math.Max(0, p.BackgroundLeft),
+                    Y = PageGaps.Any(p) ? PageGaps.ToPage(p, r.Y) : r.Y,
+                });
         }
     }
 
@@ -821,6 +836,8 @@ public sealed partial class EditorPage : Page
 
     private void RefreshAfterHistoryStep()
     {
+        // Undo drops the pages' PDF text, as its place may have changed: put it back.
+        if (_doc is not null) LoadPdfText(_doc);
         if (App.Services.History.LastStepChangedPageSet && _doc is not null)
         {
             // Pages were added or removed (undo/redo of adding pages): rebuild
@@ -865,6 +882,7 @@ public sealed partial class EditorPage : Page
         UndoBtn.IsEnabled = App.Services.History.CanUndo;
         RedoBtn.IsEnabled = App.Services.History.CanRedo;
         UpdateStudyButton();   // tape added or removed
+        _historySteps++;
     }
 
     // After any page add/move/delete/duplicate. These ops never set IsDirty
@@ -1035,7 +1053,7 @@ public sealed partial class EditorPage : Page
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _toastTimer;
 
-    private void ShowToast(string message, bool error = false)
+    private void ShowToast(string message, bool error = false, double? seconds = null)
     {
         ToastText.Text = message;
         ToastIcon.Glyph = error ? "" : "";   // error : check
@@ -1049,7 +1067,7 @@ public sealed partial class EditorPage : Page
             _toastTimer.Tick += (_, _) => { _toastTimer!.Stop(); ToastHost.Visibility = Visibility.Collapsed; };
         }
         _toastTimer.Stop();
-        _toastTimer.Interval = TimeSpan.FromSeconds(error ? 3.5 : 1.8);
+        _toastTimer.Interval = TimeSpan.FromSeconds(seconds ?? (error ? 3.5 : 1.8));
         _toastTimer.Start();
     }
 }

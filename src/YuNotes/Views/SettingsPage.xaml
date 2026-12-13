@@ -216,6 +216,11 @@
                                 <FontIcon Glyph="&#xe99b;" FontSize="18" /><TextBlock Grid.Column="1" Text="Appearance" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 <Ellipse x:Name="NavDotAppearance" Grid.Column="2" Width="7" Height="7" Fill="{ThemeResource AppAccentBrush}" Visibility="Collapsed" /></Grid>
                         </ListViewItem>
+                        <ListViewItem Tag="ai">
+                            <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xe65f;" FontSize="18" /><TextBlock Grid.Column="1" Text="AI" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Ellipse x:Name="NavDotAi" Grid.Column="2" Width="7" Height="7" Fill="{ThemeResource AppAccentBrush}" Visibility="Collapsed" /></Grid>
+                        </ListViewItem>
                         <ListViewItem Tag="storage">
                             <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xe2c7;" FontSize="18" /><TextBlock Grid.Column="1" Text="Storage" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -578,6 +583,54 @@
                                 </controls:SettingRow>
                             </StackPanel>
                         </Border>
+                    </StackPanel>
+
+                    <!-- AI. The three service rows are filled in by SettingsPage.Ai.cs. -->
+                    <StackPanel x:Name="AiPanel" Tag="ai" Spacing="12">
+                        <StackPanel>
+                            <TextBlock Text="AI" Style="{StaticResource PanelTitleStyle}" />
+                            <TextBlock x:Name="AiSummary" Style="{StaticResource PanelSummaryStyle}" />
+                        </StackPanel>
+                        <Border Style="{StaticResource GroupCardStyle}">
+                            <StackPanel>
+                                <controls:SettingRow Title="Show AI in YuNotes" SettingKey="aienabled"
+                                                     Description="Off: no AI buttons anywhere, and nothing is ever sent."
+                                                     Keywords="artificial intelligence assistant chatgpt gemini claude disable turn off hide">
+                                    <ToggleSwitch x:Name="AiEnabledToggle" OnContent="" OffContent="" MinWidth="0" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource GroupCardStyle}">
+                            <StackPanel>
+                                <controls:SettingRow x:Name="AiChatGptRow" Title="ChatGPT" Keywords="openai gpt connect sign in account plan api key">
+                                    <StackPanel x:Name="AiChatGptActions" Orientation="Horizontal" Spacing="8" />
+                                </controls:SettingRow>
+                                <controls:SettingRow x:Name="AiGeminiRow" Title="Gemini" Keywords="google ai studio connect api key free">
+                                    <StackPanel x:Name="AiGeminiActions" Orientation="Horizontal" Spacing="8" />
+                                </controls:SettingRow>
+                                <controls:SettingRow x:Name="AiClaudeRow" Title="Claude" Keywords="anthropic connect api key">
+                                    <StackPanel x:Name="AiClaudeActions" Orientation="Horizontal" Spacing="8" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="AiUseCard" Style="{StaticResource GroupCardStyle}">
+                            <StackPanel>
+                                <controls:SettingRow x:Name="AiModelRow" Title="Model" Keywords="ai model opus sonnet haiku gpt gemini quality price">
+                                    <ComboBox x:Name="AiModelCombo" MinWidth="220" />
+                                </controls:SettingRow>
+                                <controls:SettingRow x:Name="AiLimitRow" Title="Monthly limit" SettingKey="ailimit"
+                                                     Keywords="ai cost money spending budget limit usage">
+                                    <ComboBox x:Name="AiLimitCombo" MinWidth="120" />
+                                </controls:SettingRow>
+                                <controls:SettingRow x:Name="AiTapeRow" Title="Let AI see answers under tape" SettingKey="aitape"
+                                                     Description="Only for Study cards, Check my work and Summary page. Explain and Ask never see them, so they can't spoil a quiz."
+                                                     Keywords="ai tape hidden answers study quiz spoil">
+                                    <ToggleSwitch x:Name="AiTapeToggle" OnContent="" OffContent="" MinWidth="0" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource RowHintStyle}" Margin="4,0"
+                                   Text="YuNotes sends part of a note only when you press an AI button, and only to the service you connected. Keys and sign-ins are encrypted on this PC and are never part of a backup." />
                     </StackPanel>
 
                     <!-- Storage -->

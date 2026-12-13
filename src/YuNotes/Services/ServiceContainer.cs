@@ -12,6 +12,9 @@ public sealed class ServiceContainer
     public HistoryService History { get; } = new();
     public SearchIndex Search { get; } = new();
     public VersionHistory Versions { get; } = new();
+    public Ai.AiService Ai { get; }
+
+    public ServiceContainer() => Ai = new(Settings);
 
     public void Initialize()
     {

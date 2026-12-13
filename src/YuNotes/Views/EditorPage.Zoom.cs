@@ -49,7 +49,7 @@ public sealed partial class EditorPage
     // ── Title bar fit ────────────────────────────────────────────────────────
     // As the window narrows the bar steps down one level at a time until it
     // fits, so nothing slides under the window's caption buttons:
-    //   0 full · 1 Share/View/Add/Study drop their text · 2 Find and
+    //   0 full · 1 Share/View/Add/Study/AI drop their text · 2 Find and
     //   Screenshot fold into the View menu · 3 Redo hides (Ctrl+Y still works)
     // The title gets less guaranteed room at each level and trims with "…".
     private static readonly double[] TitleMinWidthAt = { 220, 220, 120, 0 };
@@ -79,7 +79,7 @@ public sealed partial class EditorPage
 
     private void ApplyTopBarLevel(int level)
     {
-        foreach (var btn in new[] { ShareBtn, ViewMenuBtn, AddMenuBtn, StudyBtn })
+        foreach (var btn in new[] { ShareBtn, ViewMenuBtn, AddMenuBtn, StudyBtn, AiBtn })
         {
             if (btn.Content is not StackPanel sp) continue;
             foreach (var label in sp.Children.OfType<TextBlock>())

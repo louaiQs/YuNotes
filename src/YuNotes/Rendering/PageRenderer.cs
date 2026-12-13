@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using Microsoft.Graphics.Canvas;
@@ -837,6 +838,30 @@ public sealed class PageRenderer
         catch { return t.Height; }
     }
 
+    /// <summary>Every word of a typed text box with its place on the page. A
+    /// rotated box comes back as one piece.</summary>
+    public static List<(string Word, Rect Box)> TypedWords(TextElement t)
+    {
+        var result = new List<(string, Rect)>();
+        if (!IsDrawableText(t) || string.IsNullOrWhiteSpace(t.Text)) return result;
+        var whole = new Rect(t.X, t.Y, t.Width, t.Height);
+        if (t.Rotation != 0) { result.Add((t.Text, whole)); return result; }
+        try
+        {
+            using var fmt = CreateTextFormat(t);
+            using var layout = new CanvasTextLayout(CanvasDevice.GetSharedDevice(), t.Text, fmt, (float)t.Width, (float)t.Height);
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t.Text, @"\S+"))
+            {
+                var regions = layout.GetCharacterRegions(m.Index, m.Length);
+                if (regions.Length == 0) continue;
+                var b = regions[0].LayoutBounds;   // a word broken over two lines counts where it starts
+                result.Add((m.Value, new Rect(t.X + b.X, t.Y + b.Y, b.Width, b.Height)));
+            }
+        }
+        catch { result.Clear(); result.Add((t.Text, whole)); }
+        return result;
+    }
+
     private void DrawText(CanvasDrawingSession ds, TextElement t)
     {
         if (!IsDrawableText(t)) return;
@@ -896,9 +921,9 @@ public sealed class PageRenderer
     // per font, including fallback fonts) and turns them into word segments.
     private sealed class GlyphRunCapture : ICanvasTextRenderer
     {
-        private readonly System.Collections.Generic.List<TextSegment> _segments;
+        private readonly List<TextSegment> _segments;
         public bool Unsupported { get; private set; }
-        public GlyphRunCapture(System.Collections.Generic.List<TextSegment> segments) => _segments = segments;
+        public GlyphRunCapture(List<TextSegment> segments) => _segments = segments;
 
         public float Dpi => 96f;
         public bool PixelSnappingDisabled => true;
@@ -912,7 +937,7 @@ public sealed class PageRenderer
             if (Unsupported || glyphs is null || glyphs.Length == 0 || string.IsNullOrEmpty(textString)) return;
             if (isSideways || (bidiLevel & 1) != 0) { Unsupported = true; return; }
 
-            var names = new System.Collections.Generic.List<string>();
+            var names = new List<string>();
             foreach (var info in new[] { CanvasFontInformation.PostscriptName, CanvasFontInformation.FullName })
                 foreach (var v in fontFace.GetInformationalStrings(info).Values) names.Add(v);
             // Color emoji would come out as plain outlines in PDF.

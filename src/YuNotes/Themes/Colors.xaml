@@ -13,6 +13,7 @@
             <SolidColorBrush x:Key="AppAccentBrush" Color="#FF5B6BFF" />
             <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FFE7EAFF" />
             <SolidColorBrush x:Key="AppSuccessBrush" Color="#FF1E8E4E" />
+            <SolidColorBrush x:Key="AppDangerBrush" Color="#FFC42B1C" />
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FF1B1F2A" />
             <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FF5B6172" />
             <SolidColorBrush x:Key="AppBorderBrush" Color="#C8E3E5EC" />
@@ -85,6 +86,7 @@
             <SolidColorBrush x:Key="AppAccentBrush" Color="#FF7E8BFF" />
             <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FF2B3052" />
             <SolidColorBrush x:Key="AppSuccessBrush" Color="#FF4CC38A" />
+            <SolidColorBrush x:Key="AppDangerBrush" Color="#FFFF99A4" />
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FFF1F2F6" />
             <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FFA2A8B9" />
             <SolidColorBrush x:Key="AppBorderBrush" Color="#C82A2E39" />
@@ -141,6 +143,7 @@
             <SolidColorBrush x:Key="AppAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="AppAccentSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AppSuccessBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="AppDangerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />

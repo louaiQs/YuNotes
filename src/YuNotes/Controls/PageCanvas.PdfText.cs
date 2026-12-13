@@ -141,7 +141,8 @@ public sealed partial class PageCanvas
 
     // ─── Search highlights ───────────────────────────────────────────────────────
     // Soft yellow marks on every match on this page; the current match gets a
-    // stronger fill and an outline. Rects are in page coordinates.
+    // little more fill and an outline, light enough that black writing under both
+    // stays easy to read. Rects are in page coordinates.
     private XamlPath? _searchMarks, _searchCurrent;
 
     public void SetSearchHighlights(IReadOnlyList<Windows.Foundation.Rect>? rects, Windows.Foundation.Rect? current)
@@ -170,7 +171,7 @@ public sealed partial class PageCanvas
         }
         else
         {
-            _searchCurrent ??= AddOverlayPath(Color.FromArgb(120, 255, 193, 7), Color.FromArgb(255, 230, 150, 0));
+            _searchCurrent ??= AddOverlayPath(Color.FromArgb(30, 255, 193, 7), Color.FromArgb(255, 230, 150, 0));
             _searchCurrent.Data = Group(new[] { c });
         }
     }

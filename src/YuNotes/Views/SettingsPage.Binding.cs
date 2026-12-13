@@ -75,6 +75,7 @@ public sealed partial class SettingsPage
 
         string delay = double.IsNaN(AutosaveDelayBox.Value) ? "2.5" : $"{AutosaveDelayBox.Value:0.#}";
         StorageSummary.Text = $"{(autosave ? $"Autosave after {delay} s" : "Autosave off")} · {FolderBox.Text}";
+        RefreshAiSummary();
     }
 
     // ─── Change wiring ──────────────────────────────────────────────────────
@@ -179,6 +180,7 @@ public sealed partial class SettingsPage
         AutosaveToggle.IsOn = s.AutosaveEnabled;
         AutosaveDelayBox.Value = s.AutosaveDelaySeconds;
         AutoUpdateToggle.IsOn = s.AutoUpdateEnabled;
+        LoadAiIntoUi(s);
     }
 
     private void ApplyUiToSettings()
@@ -211,6 +213,7 @@ public sealed partial class SettingsPage
         s.AutosaveEnabled = AutosaveToggle.IsOn;
         if (!double.IsNaN(AutosaveDelayBox.Value)) s.AutosaveDelaySeconds = Math.Clamp(AutosaveDelayBox.Value, 0.5, 120);
         s.AutoUpdateEnabled = AutoUpdateToggle.IsOn;
+        ApplyAiToSettings(s);
 
         s.HiddenToolbarTools.Clear();
         s.ToolbarDrawingOrder.Clear();

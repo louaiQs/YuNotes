@@ -25,6 +25,7 @@ public sealed partial class SettingsPage
     private IEnumerable<(string, Ellipse)> NavDots() => new[]
     {
         ("pen", NavDotPen), ("touch", NavDotTouch), ("ink", NavDotInk), ("appearance", NavDotAppearance),
+        ("ai", NavDotAi),
         ("storage", NavDotStorage), ("updates", NavDotUpdates), ("diagnostics", NavDotDiagnostics),
     };
 
@@ -33,7 +34,7 @@ public sealed partial class SettingsPage
 
     private IEnumerable<StackPanel> Panels() => new[]
     {
-        PenPanel, TouchPanel, InkPanel, AppearancePanel, StoragePanel, UpdatesPanel, ShortcutsPanel, DiagnosticsPanel,
+        PenPanel, TouchPanel, InkPanel, AppearancePanel, AiPanel, StoragePanel, UpdatesPanel, ShortcutsPanel, DiagnosticsPanel,
     };
 
     private void CollectRows()
@@ -65,6 +66,9 @@ public sealed partial class SettingsPage
             }
         }
     }
+
+    // Opens Settings on a category: "ai" for the editor's AI settings.
+    internal static void OpenOn(string key) => s_category = key;
 
     private void SelectCategory(string key)
     {

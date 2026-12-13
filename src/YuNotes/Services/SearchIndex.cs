@@ -623,6 +623,11 @@ public sealed class SearchIndex
             X = (float)t.X, Y = (float)t.Y, W = (float)t.Width, H = (float)t.Height,
         }).ToList();
 
+    // Every indexed page that has text, for picking pages to ask the AI about.
+    public List<(string Path, string Title, PageText Page)> AllPages() =>
+        _entries.Values.Where(e => File.Exists(e.Path))
+                .SelectMany(e => e.Pages.Where(p => p.Boxes.Count > 0).Select(p => (e.Path, e.Title, p))).ToList();
+
     // Every matching page across indexed notes, best first: notes whose title
     // matches, then by number of hits.
     public List<NoteSearchHit> Search(string query, int max = 60)

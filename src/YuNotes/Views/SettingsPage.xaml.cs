@@ -108,6 +108,7 @@ public sealed partial class SettingsPage : Page
         ("Redo",                     new[] { "Ctrl", "Y" }),
         ("Save",                     new[] { "Ctrl", "S" }),
         ("Find in note, handwriting too", new[] { "Ctrl", "F" }),
+        ("Ask your notes (AI)", new[] { "Ctrl", "J" }),
         ("Go to page",               new[] { "Ctrl", "G" }),
         ("Use pen favorite 1–5",     new[] { "Ctrl", "1–5" }),
         ("Copy selected text",       new[] { "Ctrl", "C" }),
@@ -207,6 +208,7 @@ public sealed partial class SettingsPage : Page
         PickFolderBtn.Click += async (_, _) => await PickFolder();
         InitBackup();
         InitToolbarSize();
+        InitAi();
         ShowLogsBtn.Click += async (_, _) => await ShowLogs();
         ExportDebugBtn.Click += async (_, _) => await ExportDebug();
         CrashLogBtn.Click += async (_, _) => await ShowCrashLog();

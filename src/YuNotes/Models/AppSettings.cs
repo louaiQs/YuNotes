@@ -160,6 +160,16 @@ public sealed class AppSettings
     // automatically (staged until YuNotes closes). See UpdateService.
     public bool AutoUpdateEnabled { get; set; } = true;
 
+    // AI. Off hides every AI button; nothing is ever sent unless one is pressed.
+    // Keys, sign-ins and the chosen service are not here (settings end up in
+    // backups): see Services/Ai/AiCredentials.
+    public bool AiEnabled { get; set; } = true;
+    // Stop when the estimated cost this month reaches this many dollars; 0 = no limit.
+    public double AiMonthlyLimit { get; set; } = 5;
+    // Study cards and Check my work may read what's under tape. Explain and
+    // Ask never do, so they can't spoil a quiz.
+    public bool AiSeesTape { get; set; } = true;
+
     // Per-document last-viewed page index (keyed by file path), so reopening a
     // document returns to where you left off.
     public Dictionary<string, int> LastPageByDocument { get; set; } = new();

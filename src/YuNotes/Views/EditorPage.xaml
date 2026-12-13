@@ -19,6 +19,7 @@
             <ColumnDefinition x:Name="ColLeft" Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition x:Name="ColRight" Width="Auto" />
+            <ColumnDefinition Width="Auto" />   <!-- AI panel -->
         </Grid.ColumnDefinitions>
 
         <!-- Canvas (declared first so the floating toolbar overlays it) -->
@@ -70,7 +71,7 @@
 
         <!-- Ghost-image layer for image placement cursor -->
         <Canvas x:Name="GhostLayer"
-                Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="3"
+                Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="4"
                 Canvas.ZIndex="8" IsHitTestVisible="False">
             <Border x:Name="ImageGhost" Opacity="0.72" Visibility="Collapsed"
                     CornerRadius="6" BorderThickness="1.5"
@@ -559,6 +560,14 @@
                         <TextBlock Text="Save as sticker" FontSize="13" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
+                <Button x:Name="AreaExplainBtn" Padding="12,6" CornerRadius="16"
+                        Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+                        ToolTipService.ToolTip="Have AI explain this part" AutomationProperties.Name="Explain">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xe0f0;" FontSize="18" />
+                        <TextBlock Text="Explain" FontSize="13" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button x:Name="AreaCloseBtn" Style="{StaticResource ToolButtonStyle}"
                         ToolTipService.ToolTip="Dismiss" AutomationProperties.Name="Dismiss">
                     <FontIcon Glyph="&#xe5cd;" FontSize="16" />
@@ -607,6 +616,25 @@
                 <Button x:Name="SelDeleteBtn" Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="Delete (Del)" AutomationProperties.Name="Delete">
                     <FontIcon Glyph="&#xe872;" />
                 </Button>
+                <StackPanel x:Name="SelAiActions" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
+                    <Border Background="{ThemeResource AppBorderBrush}" Width="1" Height="24" Margin="2,0" VerticalAlignment="Center" />
+                    <Button x:Name="SelExplainBtn" Padding="10,6" CornerRadius="16"
+                            Background="Transparent" BorderThickness="0"
+                            ToolTipService.ToolTip="Have AI explain what you selected" AutomationProperties.Name="Explain">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xe0f0;" FontSize="18" />
+                            <TextBlock Text="Explain" FontSize="13" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SelCheckBtn" Padding="10,6" CornerRadius="16"
+                            Background="Transparent" BorderThickness="0"
+                            ToolTipService.ToolTip="Have AI check your working, line by line" AutomationProperties.Name="Check my work">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xf0c5;" FontSize="18" />
+                            <TextBlock Text="Check my work" FontSize="13" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <Border Background="{ThemeResource AppBorderBrush}" Width="1" Height="24" Margin="2,0" VerticalAlignment="Center" />
                 <Button x:Name="SelClearBtn" Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="Clear selection (Esc)" AutomationProperties.Name="Clear selection">
                     <FontIcon Glyph="&#xe5cd;" />
@@ -648,6 +676,53 @@
                     <FontIcon Glyph="&#xe5cd;" FontSize="12" />
                 </Button>
             </StackPanel>
+        </Border>
+
+        <!-- AI panel: its own column, so the note moves aside instead of being
+             covered. In a narrow window it lies over the note (EditorPage.Ai.cs). -->
+        <Border x:Name="AiPanel"
+                Grid.Row="1" Grid.Column="3" Canvas.ZIndex="13"
+                Width="356" Visibility="Collapsed"
+                Background="{ThemeResource AppSurfaceBrush}"
+                BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1,0,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid ColumnSpacing="10" Padding="16,10,8,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon x:Name="AiPanelIcon" FontSize="18" Foreground="{ThemeResource AppAccentBrush}" />
+                    <TextBlock x:Name="AiPanelTitle" Grid.Column="1" FontSize="{StaticResource FontSizeSubheading}"
+                               FontWeight="SemiBold" VerticalAlignment="Center"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <Button x:Name="AiNewBtn" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Margin="0,0,-10,0"
+                            Visibility="Collapsed" ToolTipService.ToolTip="New chat" AutomationProperties.Name="New chat">
+                        <FontIcon Glyph="&#xf88d;" FontSize="18" />
+                    </Button>
+                    <Button x:Name="AiCloseBtn" Grid.Column="3" Style="{StaticResource ToolButtonStyle}"
+                            ToolTipService.ToolTip="Close" AutomationProperties.Name="Close AI panel">
+                        <FontIcon Glyph="&#xe5cd;" FontSize="16" />
+                    </Button>
+                </Grid>
+                <ScrollViewer x:Name="AiScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="AiBody" Spacing="12" Padding="16,6,16,16" />
+                </ScrollViewer>
+                <Border Grid.Row="2" Padding="16,10,16,8"
+                        BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="0,1,0,0">
+                    <StackPanel>
+                        <StackPanel x:Name="AiFoot" Orientation="Horizontal" Spacing="8" />
+                        <!-- Who answers, and that it can be wrong: always in sight. -->
+                        <StackPanel x:Name="AiNote" Orientation="Horizontal" Spacing="8" MinHeight="26" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Border>
 
         <!-- Page sorter panel — slides in from the right edge of the canvas area -->
@@ -758,7 +833,7 @@
 
         <!-- Pinned bar (top, non-floating): back + history/file left, doc title center, view/actions right -->
         <Border x:Name="TopBar"
-                Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
+                Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4"
                 Background="Transparent"
                 BorderBrush="{ThemeResource AppChromeHairlineBrush}"
                 BorderThickness="0,0,0,1">
@@ -1077,6 +1152,46 @@
                             </Button.Flyout>
                         </Button>
                     </Border>
+
+                    <!-- AI: opens the menu, or the connect dialog until a service
+                         is connected. Hidden when AI is off in Settings. -->
+                    <Border x:Name="AiShell" Style="{StaticResource TopBarGroupStyle}">
+                        <FlyoutBase.AttachedFlyout>
+                            <MenuFlyout x:Name="AiMenu" Placement="Bottom" ShouldConstrainToRootBounds="True">
+                                <MenuFlyoutItem x:Name="AiAskItem" Text="Ask your notes" KeyboardAcceleratorTextOverride="Ctrl+J">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8af;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="AiExplainItem" Text="Explain a part">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe0f0;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="AiCheckItem" Text="Check my work">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf0c5;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="AiCardsItem" Text="Study cards">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41d;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="AiSummaryItem" Text="Summary page">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf071;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="AiSettingsItem" Text="AI settings">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8b8;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </FlyoutBase.AttachedFlyout>
+                        <Button x:Name="AiBtn" Style="{StaticResource TopBarAddButtonStyle}"
+                                Width="Auto" ToolTipService.ToolTip="Ask, explain, check and study with AI"
+                                AutomationProperties.Name="AI">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xe65f;" FontSize="16" />
+                                <TextBlock Text="AI" FontSize="13"
+                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                           VerticalAlignment="Center" />
+                                <FontIcon Glyph="&#xe5cf;" FontSize="11" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
                 </StackPanel>
             </Grid>
             <!-- Open notes as tabs; always shown, with + to open another note. -->
@@ -1221,7 +1336,7 @@
         </Border>
 
         <!-- Status bar — matches the top bar's quiet Mica chrome. -->
-        <Border x:Name="StatusBar" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+        <Border x:Name="StatusBar" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="4"
                 Background="Transparent"
                 BorderBrush="{ThemeResource AppChromeHairlineBrush}" BorderThickness="0,1,0,0">
             <Grid Padding="12,0">
@@ -1241,7 +1356,7 @@
         <!-- Shown while a document opens on a background thread; the transparent
              grid also blocks input until the document is bound. -->
         <Grid x:Name="LoadingOverlay"
-              Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="3"
+              Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="4"
               Canvas.ZIndex="20" Background="Transparent" Visibility="Collapsed">
             <ProgressRing x:Name="LoadingRing" Width="44" Height="44" IsActive="False" />
         </Grid>
@@ -1251,7 +1366,7 @@
              it; editing is blocked separately (canvas EditingSuspended + disabled
              toolbars) so the document can't be mutated mid-save. -->
         <Grid x:Name="SaveOverlay"
-              Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="3"
+              Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="4"
               Canvas.ZIndex="30" Background="Transparent" IsHitTestVisible="False"
               Visibility="Collapsed">
             <Border HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -1294,7 +1409,7 @@
              Copy / Insert / Save. The capture is re-rendered from the document, not
              grabbed from screen pixels, so it stays crisp. -->
         <Grid x:Name="ScreenshotOverlay"
-              Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="3"
+              Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Grid.ColumnSpan="4"
               Canvas.ZIndex="45" Background="#01000000" Visibility="Collapsed"
               IsTabStop="True">
             <Canvas x:Name="ScreenshotCanvas">
