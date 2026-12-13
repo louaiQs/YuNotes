@@ -44,7 +44,11 @@ public static class Program
     // process for seconds to write a crash report, and a YuNotes opened in that time kept
     // the package "in use", so a staged update was never installed. Nothing is left to
     // save here: notes are saved before their window closes.
-    internal static void EndProcess() => TerminateProcess(GetCurrentProcess(), 0);
+    internal static void EndProcess()
+    {
+        Services.HandwritingCrashGuard.Closing();
+        TerminateProcess(GetCurrentProcess(), 0);
+    }
 
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();

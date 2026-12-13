@@ -366,12 +366,7 @@ public sealed class SearchIndex
     private readonly ConcurrentDictionary<string, NoteIndexEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _runGate = new(1, 1);
     private bool _loaded;
-    // Crash guard: the note whose handwriting is being read is written to
-    // MarkerFile first. If the app dies there, the next start finds the marker
-    // and adds that note to SkipFile, so it isn't read again (no crash loop).
-    private readonly HashSet<string> _skipInk = new(StringComparer.OrdinalIgnoreCase);
-    private string MarkerFile => System.IO.Path.Combine(_dir, "reading-handwriting.txt");
-    private string SkipFile => System.IO.Path.Combine(_dir, "skip-handwriting.txt");
+    private readonly HandwritingCrashGuard _guard;
 
     // Raised (on a background thread) after each note is (re)indexed.
     public event Action? Updated;
@@ -383,6 +378,7 @@ public sealed class SearchIndex
     {
         _dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                       "YuNotes", "search-index");
+        _guard = new HandwritingCrashGuard(_dir);
     }
 
     private string CacheFile(string path)
@@ -397,20 +393,9 @@ public sealed class SearchIndex
         _loaded = true;
         try
         {
-            if (File.Exists(MarkerFile))
-            {
-                var crashed = File.ReadAllText(MarkerFile).Trim();
-                if (crashed.Length > 0)
-                {
-                    File.AppendAllText(SkipFile, crashed + Environment.NewLine);
-                    App.LogError(new Exception("YuNotes closed while reading this note's handwriting"),
-                                 $"Handwriting search now skips {crashed}");
-                }
-                File.Delete(MarkerFile);
-            }
-            if (File.Exists(SkipFile))
-                foreach (var line in File.ReadAllLines(SkipFile))
-                    if (line.Trim().Length > 0) _skipInk.Add(line.Trim());
+            if (_guard.Load() is { } note)
+                App.LogError(new Exception("YuNotes ended while reading this note's handwriting"),
+                             _guard.ShouldSkip(note) ? $"Handwriting search now skips {note}" : $"Will try again: {note}");
         }
         catch { }
         try
@@ -433,6 +418,10 @@ public sealed class SearchIndex
         e.Complete && e.Version == FormatVersion && e.Length == fi.Length && e.WriteUtc == fi.LastWriteTimeUtc
         && (e.Language ?? "") == (App.Services.Settings.Current.HandwritingLanguage ?? "");
 
+    // Indexed while its handwriting was being skipped, which it no longer is.
+    private bool LacksInk(NoteIndexEntry e) =>
+        e.Pages.Any(p => p.PageId.Length > 0 && p.InkSig.Length == 0) && !_guard.ShouldSkip(e.Path);
+
     // Brings the index up to date for these notes, one at a time in the
     // background. Notes that haven't changed since they were indexed are skipped.
     public async Task EnsureIndexedAsync(IEnumerable<string> paths)
@@ -445,7 +434,7 @@ public sealed class SearchIndex
             var todo = list.Where(p =>
             {
                 var fi = new FileInfo(p);
-                return fi.Exists && !(_entries.TryGetValue(p, out var e) && IsCurrent(e, fi));
+                return fi.Exists && !(_entries.TryGetValue(p, out var e) && IsCurrent(e, fi) && !LacksInk(e));
             }).ToList();
             // Forget notes that no longer exist.
             foreach (var gone in _entries.Keys.Where(k => !File.Exists(k)).ToList())
@@ -458,11 +447,11 @@ public sealed class SearchIndex
             {
                 try
                 {
-                    bool readInk = !_skipInk.Contains(p);
-                    if (readInk) { Directory.CreateDirectory(_dir); File.WriteAllText(MarkerFile, p); }
+                    bool readInk = !_guard.ShouldSkip(p);
+                    if (readInk) _guard.Begin(p);
                     _entries.TryGetValue(p, out var previous);
                     var entry = await Task.Run(() => BuildAsync(p, readInk, previous, SavePartial)).ConfigureAwait(false);
-                    if (readInk) File.Delete(MarkerFile);
+                    if (readInk) _guard.End(p);
                     if (entry is not null)
                     {
                         _entries[p] = entry;
