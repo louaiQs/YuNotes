@@ -18,8 +18,8 @@ namespace YuNotes.Services;
 // service asks GitHub for the latest release, and when it is newer than the
 // installed package it downloads the .msix and hands it to Windows with
 // "defer registration while in use": the update is staged now and Windows
-// swaps it in the next time YuNotes is closed, so open notes are never
-// interrupted.
+// swaps it in the next time YuNotes is opened after being closed, so open notes
+// are never interrupted. RestartAndInstallAsync does it right away instead.
 //
 // Store installs are left alone (the Store updates them), as are unpackaged
 // dev runs (no package identity to update).
@@ -44,7 +44,11 @@ public static class UpdateService
     // state, status text or progress changes. Progress raises are throttled.
     public static event Action? StatusChanged;
 
+    // The "Restart and update" step is under way; Windows is about to close YuNotes.
+    public static bool Installing { get; private set; }
+
     private static bool _busy;
+    private static string? _file;   // the downloaded update
     private static SynchronizationContext? _ui;
 
     public static Version? InstalledVersion
@@ -126,7 +130,8 @@ public static class UpdateService
             if (result.ExtendedErrorCode is { } err)
                 throw new InvalidOperationException(result.ErrorText, err);
 
-            Set(State.Ready, $"YuNotes {Short(version)} is ready. It installs when you close YuNotes.");
+            _file = file;
+            Set(State.Ready, $"YuNotes {Short(version)} is ready. Restart to update now, or it installs the next time you open YuNotes.");
         }
         catch (Exception ex)
         {
@@ -135,6 +140,41 @@ public static class UpdateService
         }
         finally { _busy = false; }
     }
+
+    // Installs the staged update now: Windows closes YuNotes, swaps the version and
+    // opens it again. Returns only if that didn't happen.
+    public static async Task RestartAndInstallAsync()
+    {
+        if (Current != State.Ready || Installing || _file is not { } file) return;
+        Installing = true;
+        try
+        {
+            if (!await MainWindow.ConfirmCloseAllAsync()) return;
+            Set(State.Ready, "Installing… YuNotes closes and opens again by itself.");
+            // Asks Windows to start YuNotes again after the update has closed it.
+            int hr = RegisterApplicationRestart(null, 0);
+            if (hr != 0) App.LogError(new InvalidOperationException($"0x{hr:X8}"), "RegisterApplicationRestart");
+
+            var result = await new PackageManager().AddPackageByUriAsync(
+                new Uri(file), new AddPackageOptions { ForceTargetAppShutdown = true });
+            if (result.ExtendedErrorCode is { } err)
+                throw new InvalidOperationException(result.ErrorText, err);
+        }
+        catch (Exception ex)
+        {
+            App.LogError(ex, "UpdateService.RestartAndInstallAsync");
+            MainWindow.AllowClose(false);
+            Set(State.Ready, "Couldn't install the update now. Close YuNotes, wait a few seconds and open it again.");
+        }
+        finally
+        {
+            Installing = false;
+            StatusChanged?.Invoke();
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int RegisterApplicationRestart(string? commandLine, uint flags);
 
     // Latest release's version (from its v<version> tag) and x64 .msix URL,
     // or null when there is no usable release yet.

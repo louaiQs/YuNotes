@@ -485,7 +485,11 @@
                          Margin="24,12,24,0"
                          Severity="Success"
                          Title="Update ready"
-                         IsOpen="False" />
+                         IsOpen="False">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="UpdateRestartBtn" Content="Restart and update" Click="UpdateRestart_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
 
                 <!-- Section header: title + sort bar -->
                 <Grid Grid.Row="1" Padding="24,18,24,0">

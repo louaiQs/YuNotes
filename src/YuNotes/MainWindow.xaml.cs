@@ -96,9 +96,28 @@ public sealed partial class MainWindow : Window
         // Backstop in case something still holds the process open after Exit.
         _ = System.Threading.Tasks.Task.Run(async () =>
         {
-            await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(15));
-            if (s_windows.Count == 0) Environment.Exit(0);
+            await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(3));
+            if (s_windows.Count == 0) Program.EndProcess();
         });
+    }
+
+    // Before Windows closes YuNotes to install an update: asks about unsaved changes in
+    // every window. False when the user cancels.
+    internal static async System.Threading.Tasks.Task<bool> ConfirmCloseAllAsync()
+    {
+        foreach (var w in s_windows.ToList())
+        {
+            if (w.RootFrame.Content is not EditorPage { HasUnsavedChanges: true } editor) continue;
+            w.Activate();
+            if (!await editor.ConfirmLeaveAsync()) { AllowClose(false); return false; }
+        }
+        AllowClose(true);
+        return true;
+    }
+
+    internal static void AllowClose(bool withoutAsking)
+    {
+        foreach (var w in s_windows) w._closeConfirmed = withoutAsking;
     }
 
     // `tabs`: start in the editor with these tabs (a tab dragged out of another

@@ -167,6 +167,10 @@ public sealed partial class HomePage
     {
         if (Services.UpdateService.Current != Services.UpdateService.State.Ready) return;
         UpdateInfoBar.Message = Services.UpdateService.StatusText;
+        UpdateRestartBtn.IsEnabled = !Services.UpdateService.Installing;
         UpdateInfoBar.IsOpen  = true;
     }
+
+    private async void UpdateRestart_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        => await Services.UpdateService.RestartAndInstallAsync();
 }

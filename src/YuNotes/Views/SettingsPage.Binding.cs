@@ -103,7 +103,12 @@ public sealed partial class SettingsPage
             cb.SelectionChanged += (s, _) => OnChanged(s);
         CurveEditor.CurveChanged += (s, _) => OnChanged(s);
 
-        CheckUpdatesBtn.Click += async (_, _) => await Services.UpdateService.CheckAndInstallAsync();
+        CheckUpdatesBtn.Click += async (_, _) =>
+        {
+            if (Services.UpdateService.Current == Services.UpdateService.State.Ready)
+                await Services.UpdateService.RestartAndInstallAsync();
+            else await Services.UpdateService.CheckAndInstallAsync();
+        };
 
         void WireTools(ObservableCollection<ToolEntry> list, ListView view) =>
             list.CollectionChanged += (_, e) =>

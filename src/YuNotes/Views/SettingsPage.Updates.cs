@@ -107,13 +107,17 @@ public sealed partial class SettingsPage
         else UpdateMetaText.Visibility = Visibility.Collapsed;
 
         CheckUpdatesBtn.IsEnabled = Services.UpdateService.IsSupported && !busy
-                                    && state != Services.UpdateService.State.Ready;
+                                    && !Services.UpdateService.Installing;
         string checkedText = Services.UpdateService.LastChecked is { } at ? $" · checked {Ago(at)}" : "";
         AppVersionText.Text = installed is null ? "Development build"
             : Services.UpdateService.IsSupported ? $"Installed version {Short(installed)}{checkedText}"
             : $"Installed version {Short(installed)} · updates come from the Microsoft Store";
-        CheckUpdatesBtn.Visibility = state == Services.UpdateService.State.Ready ? Visibility.Collapsed : Visibility.Visible;
-        CheckUpdatesBtn.Content = state == Services.UpdateService.State.Failed ? "Try again" : "Check for updates";
+        CheckUpdatesBtn.Content = state switch
+        {
+            Services.UpdateService.State.Ready => "Restart and update",
+            Services.UpdateService.State.Failed => "Try again",
+            _ => "Check for updates",
+        };
 
         UpdateChipText.Text = state switch
         {

@@ -25,7 +25,7 @@ public static class Program
             // Exit hard: a redirect that never completes leaves a WinRT call
             // pending, and a process left behind keeps the package "in use",
             // which blocks a staged update from installing.
-            Environment.Exit(0);
+            EndProcess();
             return 0;
         }
 
@@ -35,8 +35,22 @@ public static class Program
             SynchronizationContext.SetSynchronizationContext(context);
             _ = new App();
         });
+        EndProcess();
         return 0;
     }
+
+    // Ends YuNotes without unloading its DLLs. Windows' handwriting engine, loaded by
+    // handwriting search, crashes while it unloads at a normal exit. Windows then keeps the
+    // process for seconds to write a crash report, and a YuNotes opened in that time kept
+    // the package "in use", so a staged update was never installed. Nothing is left to
+    // save here: notes are saved before their window closes.
+    internal static void EndProcess() => TerminateProcess(GetCurrentProcess(), 0);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll")]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
 
     // True when another YuNotes is running and has taken this activation.
     private static bool TryRedirectToRunningInstance()
