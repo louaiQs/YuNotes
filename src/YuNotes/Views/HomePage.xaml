@@ -329,12 +329,13 @@
                                 <TextBlock Text="New note" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="OpenBtn" AutomationProperties.Name="Import PDF"
+                        <Button x:Name="OpenBtn" AutomationProperties.Name="Import"
+                                ToolTipService.ToolTip="Import a PDF, GoodNotes or Notability file"
                                 Padding="12,8" CornerRadius="19"
                                 Background="Transparent" BorderThickness="0">
                             <StackPanel Orientation="Horizontal" Spacing="7">
                                 <FontIcon Glyph="&#xe415;" FontSize="18" />
-                                <TextBlock Text="Import PDF" VerticalAlignment="Center" FontSize="14" />
+                                <TextBlock Text="Import" VerticalAlignment="Center" FontSize="14" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="SelectBtn"
@@ -346,7 +347,7 @@
                                 <TextBlock Text="Select" VerticalAlignment="Center" FontSize="14" />
                             </StackPanel>
                         </Button>
-                        <!-- Narrow window: Import PDF and Select fold into this menu. -->
+                        <!-- Narrow window: Import and Select fold into this menu. -->
                         <Button x:Name="HeaderMoreBtn"
                                 Padding="10,8" CornerRadius="19"
                                 Background="Transparent" BorderThickness="0"
@@ -356,7 +357,7 @@
                                       FontFamily="{StaticResource MaterialIconsFamily}" />
                             <Button.Flyout>
                                 <MenuFlyout Placement="Bottom" ShouldConstrainToRootBounds="True">
-                                    <MenuFlyoutItem x:Name="MoreImportItem" Text="Import PDF">
+                                    <MenuFlyoutItem x:Name="MoreImportItem" Text="Import PDF, GoodNotes or Notability">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe415;" FontFamily="{StaticResource MaterialIconsFamily}" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                     <MenuFlyoutItem x:Name="MoreSelectItem" Text="Select notes">

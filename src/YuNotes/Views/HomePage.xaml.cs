@@ -990,6 +990,7 @@ public sealed partial class HomePage : Page
     {
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add(".pdf");
+        foreach (var ext in Services.Import.ForeignNotes.Extensions) picker.FileTypeFilter.Add(ext);
         WinRT.Interop.InitializeWithWindow.Initialize(
             picker, WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.Of(this)));
         var file = await picker.PickSingleFileAsync();
@@ -1002,6 +1003,15 @@ public sealed partial class HomePage : Page
             ? _selectedFolderPath
             : App.Services.Settings.Current.DocumentsFolder;
         var path = file.Path;
+        if (Services.Import.ForeignNotes.IsForeign(path))
+        {
+            // GoodNotes / Notability: read it and write a new YuNotes note into the folder.
+            var made = await ForeignImport.ImportAsync(path, folder, this.XamlRoot);
+            if (made is null) return;
+            TouchRecent(made);
+            OpenPath(made);
+            return;
+        }
         var alreadyInside = string.Equals(Path.GetDirectoryName(path), folder, StringComparison.OrdinalIgnoreCase);
         if (!alreadyInside)
         {

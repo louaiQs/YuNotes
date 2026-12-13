@@ -190,6 +190,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         var w = Active ?? new MainWindow();
+        if (YuNotes.Services.Import.ForeignNotes.IsForeign(path)) { _ = w.ImportThenOpenAsync(path); return; }
         if (PdfImport.IsOutsideNotes(path)) { _ = w.ImportThenOpenAsync(path); return; }
         w.OpenInThisWindow(path);
     }
@@ -218,12 +219,16 @@ public sealed partial class MainWindow : Window
                 RootGrid.Loaded += h;
                 if (RootGrid.XamlRoot is null) await loaded.Task;
             }
-            var imported = await PdfImport.AskAndImportAsync(
-                path, App.Services.Settings.Current.DocumentsFolder, RootGrid.XamlRoot!);
+            var notes = App.Services.Settings.Current.DocumentsFolder;
+            var imported = YuNotes.Services.Import.ForeignNotes.IsForeign(path)
+                ? await ForeignImport.ImportAsync(path, notes, RootGrid.XamlRoot!)
+                : await PdfImport.AskAndImportAsync(path, notes, RootGrid.XamlRoot!);
             if (imported is null) return;
             path = imported;
         }
-        catch (Exception ex) { App.LogError(ex, "Import PDF from Explorer"); }
+        catch (Exception ex) { App.LogError(ex, "Import from Explorer"); }
+        // A GoodNotes / Notability file can't be opened as it is: only its import.
+        if (YuNotes.Services.Import.ForeignNotes.IsForeign(path)) return;
         App.Services.Settings.TouchRecent(path);
         OpenInThisWindow(path);
     }

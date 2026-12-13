@@ -21,8 +21,7 @@ public sealed partial class HomePage
 {
     // ── Folder tree ───────────────────────────────────────────────────────────
 
-    private static bool IsSystemFolder(string path)
-        => Path.GetFileName(path)?.StartsWith("_") == true;
+    private static bool IsSystemFolder(string path) => FolderPickerDialog.IsSystemFolder(path);
 
     private void LoadFolderTree()
     {
@@ -507,51 +506,12 @@ public sealed partial class HomePage
         var picked = RecentList.SelectedItems.OfType<RecentItem>().Where(r => !r.IsNewCard).ToList();
         if (picked.Count == 0) return;
 
-        var rootFolder = App.Services.Settings.Current.DocumentsFolder;
-        var allFolders = new List<(string Path, int Depth)>();
-        CollectFoldersRecursive(rootFolder, 0, allFolders);
-
-        if (allFolders.Count == 0)
-        {
-            await ShowDialogAsync("No folders",
-                "Create a folder first using the Folders section in the sidebar.");
-            return;
-        }
-
-        var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 300 };
-        var folderInfos = App.Services.Settings.Current.Folders;
-        foreach (var (dir, depth) in allFolders)
-        {
-            // Indent by depth with a real margin (a spaces-only TextBlock collapses to
-            // nothing, which made every subfolder level look the same).
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
-                                      Padding = new Thickness(0, 4, 0, 4),
-                                      Margin  = new Thickness(depth * 22, 0, 0, 0) };
-            var info = folderInfos.FirstOrDefault(f =>
-                string.Equals(f.Path, dir, StringComparison.OrdinalIgnoreCase));
-            sp.Children.Add(new FontIcon
-            {
-                Glyph = "", FontSize = 15,
-                FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MaterialIconsFamily"],
-                Foreground = new SolidColorBrush(FolderColors.Parse(info?.Color))
-            });
-            sp.Children.Add(new TextBlock { Text = Path.GetFileName(dir),
-                                            VerticalAlignment = VerticalAlignment.Center });
-            list.Items.Add(new ListViewItem { Content = sp, Tag = dir });
-        }
-        list.SelectedIndex = 0;
-
         var noun = picked.Count == 1 ? "note" : "notes";
-        var dlg  = new ContentDialog
-        {
-            Title             = $"Move {picked.Count} {noun} to folder",
-            Content           = list,
-            PrimaryButtonText = "Move",
-            CloseButtonText   = "Cancel",
-            XamlRoot          = this.XamlRoot
-        };
-        if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
-        if (list.SelectedItem is not ListViewItem selected || selected.Tag is not string targetFolder) return;
+        var current = picked.Select(p => Path.GetDirectoryName(p.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1
+            ? Path.GetDirectoryName(picked[0].Path) : null;
+        var targetFolder = await FolderPickerDialog.PickAsync(this.XamlRoot,
+            $"Move {picked.Count} {noun} to folder", current, includeRoot: true);
+        if (targetFolder is null) return;
 
         var errors = new List<string>();
         var recent = App.Services.Settings.Current.RecentDocuments;
@@ -559,16 +519,15 @@ public sealed partial class HomePage
         {
             try
             {
-                var dest = Path.Combine(targetFolder, Path.GetFileName(item.Path));
-                if (File.Exists(dest) && !string.Equals(item.Path, dest, StringComparison.OrdinalIgnoreCase))
-                    dest = Path.Combine(targetFolder,
-                               Path.GetFileNameWithoutExtension(item.Path) +
-                               $"_{DateTime.Now:yyyyMMddHHmmss}" +
-                               Path.GetExtension(item.Path));
+                if (string.Equals(Path.GetDirectoryName(item.Path), targetFolder.TrimEnd(Path.DirectorySeparatorChar),
+                                  StringComparison.OrdinalIgnoreCase)) continue;   // already there
+                var dest = FolderPickerDialog.FreePathIn(targetFolder, Path.GetFileName(item.Path));
                 File.Move(item.Path, dest);
                 Services.NoteTags.MovePath(item.Path, dest);
                 recent.Remove(item.Path);
                 if (!recent.Contains(dest)) recent.Insert(0, dest);
+                if (App.Services.Settings.Current.LastPageByDocument.Remove(item.Path, out var lastPage))
+                    App.Services.Settings.Current.LastPageByDocument[dest] = lastPage;
             }
             catch (Exception ex) { errors.Add($"{item.Title}: {ex.Message}"); }
         }
@@ -578,16 +537,5 @@ public sealed partial class HomePage
 
         if (errors.Count > 0)
             await ShowDialogAsync("Some files couldn't be moved", string.Join("\n", errors));
-    }
-
-    private static void CollectFoldersRecursive(string parent, int depth, List<(string, int)> result)
-    {
-        foreach (var dir in Directory.GetDirectories(parent)
-                                     .Where(d => !IsSystemFolder(d))
-                                     .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
-        {
-            result.Add((dir, depth));
-            CollectFoldersRecursive(dir, depth + 1, result);
-        }
     }
 }

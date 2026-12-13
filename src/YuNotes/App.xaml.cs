@@ -109,7 +109,8 @@ public partial class App : Application
         foreach (var a in skipFirst ? System.Linq.Enumerable.Skip(args, 1) : args)
         {
             var p = a.Trim().Trim('"');
-            if ((p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".yunote", StringComparison.OrdinalIgnoreCase))
+            if ((p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".yunote", StringComparison.OrdinalIgnoreCase)
+                 || YuNotes.Services.Import.ForeignNotes.IsForeign(p))
                 && File.Exists(p))
                 return Path.GetFullPath(p);
         }

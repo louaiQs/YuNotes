@@ -481,6 +481,45 @@ public sealed class DocumentService
         return doc;
     }
 
+    // Writes an already-built document (e.g. one read from a GoodNotes or Notability
+    // file) as a new YuNotes .pdf: the editable state embedded, and every page drawn
+    // — background, pictures and ink — so the file reads right in any PDF viewer.
+    public void CreatePdfFrom(Document doc, string path, PdfContainerService container)
+    {
+        if (doc.Pages.Count == 0) doc.Pages.Add(new NotePage());
+        for (int i = 0; i < doc.Pages.Count; i++) doc.Pages[i].Index = i;
+        doc.Info.PageCount = doc.Pages.Count;
+
+        var tempSqlite = Path.Combine(Path.GetTempPath(), $"yunotes-{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            try
+            {
+                doc.Info.FilePath = tempSqlite;
+                Save(doc);
+            }
+            finally { doc.Info.FilePath = path; }
+
+            var blob = File.ReadAllBytes(tempSqlite);
+            var pages = new YuNotes.Rendering.PageVectorExport?[doc.Pages.Count];
+            var widths = new double[pages.Length];
+            var heights = new double[pages.Length];
+            for (int i = 0; i < pages.Length; i++)
+            {
+                var p = doc.Pages[i];
+                pages[i] = new YuNotes.Rendering.PageVectorExport { Page = p, Template = p.TemplateOverride ?? doc.Template };
+                widths[i] = p.Width;
+                heights[i] = p.Height;
+            }
+            container.Write(pages, widths, heights, blob, path);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            try { File.Delete(tempSqlite); } catch { }
+        }
+    }
+
     // forIndex: skip page backgrounds and images (the heavy blobs) — the search
     // index only needs strokes, text boxes and page geometry.
     public Document Open(string path, bool forIndex = false)

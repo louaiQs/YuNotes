@@ -103,6 +103,7 @@ public sealed partial class EditorPage : Page
         AddPdfPagesBtn.Click += async (_, __) => await AddPagesFromPdfAsync();
         ExportBtn.Click += async (_, __) => await ExportAsync();
         VersionsBtn.Click += async (_, __) => await ShowVersionsAsync();
+        MoveToFolderItem.Click += async (_, __) => await MoveToFolderAsync();
         ScreenshotBtn.Click += (_, __) => EnterScreenshotMode();
         ScreenshotOverlay.PointerPressed  += OnShotPointerPressed;
         ScreenshotOverlay.PointerMoved    += OnShotPointerMoved;
@@ -632,18 +633,7 @@ public sealed partial class EditorPage : Page
                         }
                         else File.Move(oldPath, newPath);
 
-                        _doc.Info.FilePath = newPath;
-                        if (string.Equals(_doc.Info.SourcePdfPath, oldPath, StringComparison.OrdinalIgnoreCase))
-                            _doc.Info.SourcePdfPath = newPath;
-
-                        var settings = App.Services.Settings.Current;
-                        for (int i = 0; i < settings.RecentDocuments.Count; i++)
-                            if (string.Equals(settings.RecentDocuments[i], oldPath, StringComparison.OrdinalIgnoreCase))
-                                settings.RecentDocuments[i] = newPath;
-                        if (settings.LastPageByDocument.Remove(oldPath, out var lastPage))
-                            settings.LastPageByDocument[newPath] = lastPage;
-                        Services.NoteTags.MovePath(oldPath, newPath);
-                        App.Services.Settings.Save();
+                        AdoptNewPath(oldPath, newPath);
                     }
                     catch (Exception ex) { fileError = ex.Message; }
                 }
@@ -660,6 +650,72 @@ public sealed partial class EditorPage : Page
         if (fileError is not null)
             await Notify("Couldn't rename the file",
                 $"The note is now called “{title}”, but its file kept its old name: {fileError}");
+    }
+
+    // After the note's file moved (rename or move to folder): points the open note and
+    // every path-keyed setting (recents, last page, pins, tags) at the new path.
+    private void AdoptNewPath(string oldPath, string newPath)
+    {
+        if (_doc is null) return;
+        _doc.Info.FilePath = newPath;
+        if (string.Equals(_doc.Info.SourcePdfPath, oldPath, StringComparison.OrdinalIgnoreCase))
+            _doc.Info.SourcePdfPath = newPath;
+
+        var settings = App.Services.Settings.Current;
+        for (int i = 0; i < settings.RecentDocuments.Count; i++)
+            if (string.Equals(settings.RecentDocuments[i], oldPath, StringComparison.OrdinalIgnoreCase))
+                settings.RecentDocuments[i] = newPath;
+        for (int i = 0; i < settings.PinnedNotes.Count; i++)
+            if (string.Equals(settings.PinnedNotes[i], oldPath, StringComparison.OrdinalIgnoreCase))
+                settings.PinnedNotes[i] = newPath;
+        if (settings.LastPageByDocument.Remove(oldPath, out var lastPage))
+            settings.LastPageByDocument[newPath] = lastPage;
+        Services.NoteTags.MovePath(oldPath, newPath);
+        App.Services.Settings.Save();
+    }
+
+    // Share ▸ Move to folder…: moves the open note into another folder without going
+    // back to Home. The note stays open; only its file changes place.
+    private async Task MoveToFolderAsync()
+    {
+        if (_doc is null) return;
+        var oldPath = _doc.Info.FilePath;
+        if (string.IsNullOrEmpty(oldPath) || !File.Exists(oldPath))
+        {
+            await Notify("Can't move this note", "Save the note first, then move it.");
+            return;
+        }
+
+        var currentDir = System.IO.Path.GetDirectoryName(oldPath);
+        var target = await FolderPickerDialog.PickAsync(this.XamlRoot,
+            $"Move “{_doc.Info.Title}” to folder", currentDir, includeRoot: true);
+        if (target is null) return;
+        if (string.Equals(currentDir, target.TrimEnd(System.IO.Path.DirectorySeparatorChar),
+                          StringComparison.OrdinalIgnoreCase)) return;
+
+        // Don't move the file out from under an in-flight save; then write what's
+        // pending so nothing is left behind at the old path.
+        while (_saving) await Task.Delay(100);
+        oldPath = _doc.Info.FilePath;
+        var newPath = FolderPickerDialog.FreePathIn(target, System.IO.Path.GetFileName(oldPath));
+        try
+        {
+            await Task.Run(() => File.Move(oldPath, newPath));
+        }
+        catch (Exception ex)
+        {
+            await Notify("Couldn't move the note", ex.Message);
+            return;
+        }
+        AdoptNewPath(oldPath, newPath);
+        SetWindowTitle($"YuNotes — {System.IO.Path.GetFileName(newPath)}");
+        SyncActiveTabFromDoc();
+
+        var folderName = string.Equals(target.TrimEnd(System.IO.Path.DirectorySeparatorChar),
+                                       App.Services.Settings.Current.DocumentsFolder.TrimEnd(System.IO.Path.DirectorySeparatorChar),
+                                       StringComparison.OrdinalIgnoreCase)
+            ? "YuNotes" : System.IO.Path.GetFileName(target);
+        ShowToast($"Moved to {folderName}");
     }
 
     private bool _toolsInitialized;

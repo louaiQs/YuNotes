@@ -795,7 +795,7 @@
                     <!-- Everything that takes the note somewhere else, in one menu. -->
                     <Border Style="{StaticResource TopBarGroupStyle}" Margin="4,0">
                         <Button x:Name="ShareBtn" Style="{StaticResource TopBarAddButtonStyle}"
-                                Width="Auto" ToolTipService.ToolTip="Share, export and earlier versions"
+                                Width="Auto" ToolTipService.ToolTip="Share, move to a folder, export and earlier versions"
                                 AutomationProperties.Name="Share">
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xe80d;" FontSize="16" />
@@ -816,6 +816,9 @@
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3f4;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                     <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Name="MoveToFolderItem" Text="Move to folder…">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe2c8;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
                                     <MenuFlyoutItem x:Name="ExportBtn" Text="Export to a file…">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf3b2;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
