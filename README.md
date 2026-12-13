@@ -80,7 +80,7 @@ Click a group to see everything in it.
 <summary><b>📄 Documents</b>: PDF import and export, templates, backup</summary>
 
 - Import PDFs as note backgrounds, select and copy their text, and add pages from other PDFs
-- Import notes from other apps (**Import** on the home screen, or open the file from File Explorer): Notability `.note` files come in with their handwriting, PDFs and pictures; GoodNotes `.goodnotes` files come in with their PDFs and pictures (GoodNotes keeps handwriting in a private format, so for the ink export the notebook from GoodNotes as PDF and open that)
+- Import notes from other apps (**Import** on the home screen, or open the file from File Explorer): Notability `.note` and GoodNotes `.goodnotes` files come in with their handwriting, PDFs and pictures, and GoodNotes shapes and tape as well. Typed text isn't imported yet; YuNotes tells you when a GoodNotes notebook had some (export it from GoodNotes as PDF to keep everything)
 - Move a note to another folder from the editor: **Share → Move to folder…**
 - Export to PDF (ink as vectors, text boxes as real selectable text) or PNG, for all pages or a page range
 - Share a note as a PDF or as images through the Windows share window (Mail, Teams, Nearby sharing, …)
