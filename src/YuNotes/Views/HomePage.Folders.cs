@@ -612,9 +612,11 @@ public sealed partial class HomePage
 
     // ── Move to folder ────────────────────────────────────────────────────────
 
-    private async Task MoveToFolderAsync()
+    // `notes`: what to move; the ticked notes when left out. The same goes for
+    // the other actions the right-click menu shares with the select bar.
+    private async Task MoveToFolderAsync(List<RecentItem>? notes = null)
     {
-        var picked = RecentList.SelectedItems.OfType<RecentItem>().Where(r => !r.IsNewCard).ToList();
+        var picked = notes ?? SelectedNotes();
         if (picked.Count == 0) return;
 
         var noun = picked.Count == 1 ? "note" : "notes";

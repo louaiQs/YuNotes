@@ -148,9 +148,9 @@ public sealed partial class HomePage
 
     // ── Archive / Unarchive ─────────────────────────────────────────────────────
 
-    private async Task ArchiveSelectedAsync()
+    private async Task ArchiveSelectedAsync(List<RecentItem>? notes = null)
     {
-        var picked = RecentList.SelectedItems.OfType<RecentItem>().Where(r => !r.IsNewCard).ToList();
+        var picked = notes ?? SelectedNotes();
         if (picked.Count == 0) return;
 
         var recent = App.Services.Settings.Current.RecentDocuments;

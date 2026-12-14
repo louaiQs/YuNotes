@@ -113,9 +113,9 @@ public sealed partial class HomePage
     // Add or remove tags on the selected notes. Each known tag is a checkbox:
     // checked = on every selected note, unchecked = on none, and a third
     // "mixed" state (left alone) when only some of them have it.
-    private async Task EditTagsForSelectedAsync()
+    private async Task EditTagsForSelectedAsync(List<RecentItem>? notes = null)
     {
-        var picked = RecentList.SelectedItems.OfType<RecentItem>().Where(r => !r.IsNewCard).ToList();
+        var picked = notes ?? SelectedNotes();
         if (picked.Count == 0) return;
 
         var known = Services.NoteTags.Counts(IsLiveNotePath).Keys

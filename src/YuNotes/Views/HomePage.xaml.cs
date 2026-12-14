@@ -108,9 +108,8 @@ public sealed partial class HomePage : Page
 
         // ── Card presentation ────────────────────────────────────────────────
         public int Pages { get; set; }
-        public string PageCount => Pages.ToString();
-        public Microsoft.UI.Xaml.Visibility PageBadgeVisibility =>
-            Pages > 1 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        // "Today 17:18 · 5 pages"; a single page isn't worth mentioning.
+        public string DateAndPages => Pages > 1 ? $"{Subtitle} · {Pages} pages" : Subtitle;
         public bool IsPdf { get; set; }
         public Microsoft.UI.Xaml.Visibility PdfIconVisibility =>
             IsPdf ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
@@ -603,44 +602,88 @@ public sealed partial class HomePage : Page
         if (container.Content is not RecentItem item) return;
         if (item.IsNewCard) return;
 
-        if (_activeSection == NavSection.Trash)
+        // On a ticked note the menu is for all ticked notes, otherwise for this one.
+        var selected = SelectedNotes();
+        var notes = selected.Contains(item) ? selected : new List<RecentItem> { item };
+        BuildNoteMenu(item, notes).ShowAt(container, new FlyoutShowOptions { Position = e.GetPosition(container) });
+        e.Handled = true;
+    }
+
+    private MenuFlyout BuildNoteMenu(RecentItem item, List<RecentItem> notes)
+    {
+        // Constrained so the in-app acrylic menu background can blur the app
+        // content beneath.
+        var flyout = new MenuFlyout { ShouldConstrainToRootBounds = true };
+        MenuFlyoutItem Add(string text, string glyph, Action click)
         {
-            // Trash items get a dedicated context menu. Constrained so the
-            // in-app acrylic menu background can blur the app content beneath.
-            var flyout   = new MenuFlyout { ShouldConstrainToRootBounds = true };
-            var restore  = new MenuFlyoutItem { Text = "Restore" };
-            restore.Click += async (_, __) => await RestoreFromTrashAsync(new[] { item });
-            var deletePerm = new MenuFlyoutItem { Text = "Delete permanently" };
-            deletePerm.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 224, 58, 58));
-            deletePerm.Click += async (_, __) => await DeletePermanentlyAsync(new[] { item });
-            flyout.Items.Add(restore);
-            flyout.Items.Add(new MenuFlyoutSeparator());
-            flyout.Items.Add(deletePerm);
-            flyout.ShowAt(container, new FlyoutShowOptions { Position = e.GetPosition(container) });
+            var entry = new MenuFlyoutItem
+            {
+                Text = text,
+                Icon = new FontIcon { Glyph = glyph, FontFamily = (FontFamily)Application.Current.Resources["MaterialIconsFamily"] },
+            };
+            entry.Click += (_, _) => click();
+            flyout.Items.Add(entry);
+            return entry;
         }
-        else if (_activeSection == NavSection.Archive)
+        void AddDelete(string text, Action click)
         {
-            // Archive items: unarchive or delete permanently
-            var flyout    = new MenuFlyout { ShouldConstrainToRootBounds = true };
-            var unarchive = new MenuFlyoutItem { Text = "Unarchive" };
-            unarchive.Click += async (_, __) => await UnarchiveAsync(new[] { item });
-            var deletePerm = new MenuFlyoutItem { Text = "Delete permanently" };
-            deletePerm.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 224, 58, 58));
-            deletePerm.Click += async (_, __) => await DeletePermanentlyAsync(new[] { item });
-            flyout.Items.Add(unarchive);
             flyout.Items.Add(new MenuFlyoutSeparator());
-            flyout.Items.Add(deletePerm);
-            flyout.ShowAt(container, new FlyoutShowOptions { Position = e.GetPosition(container) });
+            var red = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 224, 58, 58));
+            var entry = Add(text, "\uE872", click);
+            entry.Foreground = red;
+            entry.Icon.Foreground = red;
         }
+
+        bool inTrash = _activeSection == NavSection.Trash, inArchive = _activeSection == NavSection.Archive;
+        if (notes.Count > 1)
+        {
+            flyout.Items.Add(new MenuFlyoutItem { Text = $"{notes.Count} notes selected", IsEnabled = false });
+            flyout.Items.Add(new MenuFlyoutSeparator());
+        }
+        if (inTrash) Add("Restore", "\uE166", async () => await RestoreFromTrashAsync(notes));
+        else if (inArchive) Add("Unarchive", "\uE169", async () => await UnarchiveAsync(notes));
         else
         {
-            if (!_selectMode) SetSelectMode(true);
-            if (RecentList.SelectedItems.Contains(item))
-                RecentList.SelectedItems.Remove(item);
-            else
-                RecentList.SelectedItems.Add(item);
+            Add("Move to…", "\uE2C8", async () => await MoveToFolderAsync(notes));
+            Add("Tags…", "\uE9EF", async () => await EditTagsForSelectedAsync(notes));
+            Add("Archive", "\uE149", async () => await ArchiveSelectedAsync(notes));
         }
-        e.Handled = true;
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        if (notes.Count == 1)
+        {
+            Add("Reveal in Explorer", "\uE89E", async () => await RevealInExplorerAsync(item));
+            if (!_selectMode)
+                Add("Select", "\uE162", () =>
+                {
+                    SetSelectMode(true);
+                    try { RecentList.SelectedItems.Add(item); }
+                    catch (COMException) { }
+                });
+        }
+        else flyout.Items.RemoveAt(flyout.Items.Count - 1);   // AddDelete brings its own
+        if (inTrash || inArchive) AddDelete("Delete permanently", async () => await DeletePermanentlyAsync(notes));
+        else AddDelete("Move to Trash", async () => await MoveToTrashAsync(notes));
+        return flyout;
+    }
+
+    // Opens the note's folder in File Explorer with the file selected.
+    private async Task RevealInExplorerAsync(RecentItem item)
+    {
+        if (!File.Exists(item.Path))
+        {
+            await ShowDialogAsync("File not found", $"\"{item.Title}\" is no longer at {item.Path}.");
+            return;
+        }
+        try
+        {
+            using var _ = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{item.Path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            App.LogError(ex, "Reveal in Explorer");
+            await ShowDialogAsync("Couldn't open File Explorer", ex.Message);
+        }
     }
 
     private void SetSelectMode(bool on)

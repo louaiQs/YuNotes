@@ -777,7 +777,7 @@
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
 
-                                                <!-- Page preview: fills the card, page count in the corner. -->
+                                                <!-- Page preview: fills the card. -->
                                                 <Grid Grid.Row="0" Padding="10,12,10,4">
                                                     <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                                                             CornerRadius="3"
@@ -785,14 +785,6 @@
                                                             BorderThickness="1"
                                                             Background="White">
                                                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
-                                                    </Border>
-                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                            Margin="0,0,4,4" Padding="6,1"
-                                                            CornerRadius="4"
-                                                            Background="{ThemeResource AppSurfaceVariantBrush}"
-                                                            Visibility="{Binding PageBadgeVisibility}">
-                                                        <TextBlock Text="{Binding PageCount}" FontSize="11"
-                                                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                                     </Border>
                                                     <!-- Pin: always shown when pinned, otherwise on hover. -->
                                                     <Button x:Name="PinBtn" Click="PinButton_Click" Tag="{Binding Path}"
@@ -824,7 +816,7 @@
                                                                   Foreground="{ThemeResource AppTextSecondaryBrush}"
                                                                   Visibility="{Binding PdfIconVisibility}"
                                                                   ToolTipService.ToolTip="Imported PDF" />
-                                                        <TextBlock Text="{Binding Subtitle}"
+                                                        <TextBlock Text="{Binding DateAndPages}"
                                                                    FontSize="11"
                                                                    Style="{StaticResource MutedStyle}"
                                                                    TextTrimming="CharacterEllipsis" />
