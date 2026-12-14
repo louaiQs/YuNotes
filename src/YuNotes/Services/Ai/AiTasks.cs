@@ -181,6 +181,66 @@ public static class AiTasks
         return new WorkCheck(work, lines.Values.OrderBy(l => l.Line).ToList(), Clean(o["hint"]), Clean(o["fix"]));
     }
 
+    // ── Make a table ────────────────────────────────────────────────────────
+
+    private const int MaxTableRows = 60, MaxTableColumns = 12;
+
+    public static AiRequest MakeTable(byte[] png, IReadOnlyList<AiWord> words)
+    {
+        var r = new AiRequest
+        {
+            Effort = AiEffort.Medium,
+            Instructions = Common +
+                "The student selected this part of their notes to turn it into a table. Work out its rows and columns. " +
+                "Headings above empty space are columns and labels under each other on the left are rows, even when nothing is filled in yet. " +
+                "A list that says the same kinds of things in each line becomes one row per line. " +
+                "Every row has the same number of cells, from left to right. Use empty text and no words for a cell with nothing in it, such as the corner above the row labels. " +
+                "A name for the whole table that stands left of the column headings goes in that corner. Leave out other titles and anything that isn't part of the table. " +
+                "Copy what is written, without correcting, shortening or completing it. Never fill in a cell the student left empty and never add rows or columns that aren't there. " +
+                "Put column headings in the first row and set header_row to true; set header_column to true when the first column labels the rows. " +
+                "words: the numbers of the listed words that make up the cell, so that the student's own handwriting can be moved there. Use each number once. " +
+                $"A \"{AiWords.Unread}\" in the list is writing Windows couldn't read: find it in the picture by the words around it. " +
+                "Lines the student drew for a table are not words; leave their numbers out. " +
+                "Set is_table to false, with no rows, when this can't sensibly be a table.",
+            Schema = Obj(
+                ("is_table", Bool()), ("header_row", Bool()), ("header_column", Bool()),
+                ("rows", Arr(Obj(("cells", Arr(Obj(("text", Str()), ("words", Arr(Int("Number of a word in this cell")))))))))),
+        };
+        r.Parts.Add(AiPart.Of(png));
+        r.Parts.Add(AiPart.Of("Words in it, as number:word:\n" + AiWords.Describe(words)));
+        return r;
+    }
+
+    /// <summary>The table, with all rows equally long and each word in one cell
+    /// at most. Null when there is none.</summary>
+    public static NoteTable? ReadTable(string json, IReadOnlyList<AiWord> words)
+    {
+        var o = Parse(json);
+        if (!IsTrue(o["is_table"], otherwise: true)) return null;
+        var byNumber = words.ToDictionary(w => w.Number);
+        var free = byNumber.Keys.ToHashSet();
+        var rows = new List<List<TableCell>>();
+        foreach (var row in Items(o, "rows").Take(MaxTableRows))
+        {
+            var cells = new List<TableCell>();
+            foreach (var cell in Items(row, "cells").Take(MaxTableColumns))
+            {
+                var numbers = (cell["words"] as JsonArray)?.Select(n => (int)AiHttp.Num(n)).Where(free.Remove).ToList() ?? new();
+                var text = Clean(cell["text"]);
+                if (text.Length == 0) text = string.Join(" ", numbers.Select(n => byNumber[n].Text));
+                cells.Add(text.Length == 0 ? TableCell.Empty : new TableCell(text, numbers));
+            }
+            rows.Add(cells);
+        }
+        int columns = rows.Count == 0 ? 0 : rows.Max(r => r.Count);
+        if (rows.Count * columns < 2 || rows.All(r => r.All(c => c.IsEmpty))) return null;
+        foreach (var r in rows) while (r.Count < columns) r.Add(TableCell.Empty);
+        return new NoteTable(IsTrue(o["header_row"]) && rows.Count > 1, IsTrue(o["header_column"]) && columns > 1, rows);
+    }
+
+    private static bool IsTrue(JsonNode? node, bool otherwise = false) =>
+        node is JsonValue v && v.TryGetValue<bool>(out var b) ? b : otherwise;
+
     // ── Ask your notes ──────────────────────────────────────────────────────
 
     /// <param name="inView">The label of the page the student is looking at, if it is one of those sent.</param>
@@ -390,6 +450,7 @@ public static class AiTasks
     }
 
     private static JsonObject Arr(JsonObject items) => new() { ["type"] = "array", ["items"] = items };
+    private static JsonObject Bool() => new() { ["type"] = "boolean" };
     private static JsonObject Str() => new() { ["type"] = "string" };
     private static JsonObject Int(string about) => new() { ["type"] = "integer", ["description"] = about };
 }

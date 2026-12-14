@@ -66,12 +66,13 @@ Click a group to see everything in it.
 </details>
 
 <details>
-<summary><b>✨ AI</b>: study cards, explain, check my work, ask your notes</summary>
+<summary><b>✨ AI</b>: study cards, explain, check my work, tables, ask your notes</summary>
 
 - Optional, and with your own account: click **AI** in the title bar and connect ChatGPT (sign in, or an API key), Gemini or Claude (API key). Using a key can cost money at that company; you can set a monthly limit
 - Study cards: AI suggests key terms and formulas, you untick what you don't want, and YuNotes covers the rest with tape
 - Explain: lasso anything and get it explained, simpler or with an example, and add the explanation to the page
 - Check my work: lasso an exercise you worked out; the first mistake is marked, with a hint before the fix, and you can check again after correcting it
+- Make a table: lasso headings, row labels or a list, check the preview, and YuNotes draws the table with your own handwriting in its cells (or typed). Columns you still have to fill in stay wide enough to write in
 - Ask your notes (**Ctrl+J**): answers from this note or all of them, with numbers that mark the line they come from. It reads the page you're on first, and shows which pages came next
 - Summary page: adds a typed page with key ideas, formulas and what to review
 - Formulas in answers are typeset like in a textbook, in the panel and on the page
@@ -129,6 +130,7 @@ Click a group to see everything in it.
 
 - Home screen with folders (with colors), pinned notes, a "continue where you left off" row, and sorting by date, name or folder
 - Trash and Archive, with restore
+- Right-click a note to move, tag, archive or delete it, or to show its file in File Explorer. With several notes ticked, the menu works on all of them
 - Select several notes (**Select**, **Ctrl+A**, **Shift+click** for a range) to move, tag, pin, archive, trash or export copies of them all at once
 - Tabs: keep several notes open in one window (**Ctrl+T**, **Ctrl+W**, **Ctrl+Tab**, or Ctrl+click a note on Home); each tab keeps its own undo history
 - Windows like a browser: drag tabs to reorder them, drag one out into its own window or onto another window's tabs, or right-click a tab to move it. Opening a note from File Explorer adds a tab to the YuNotes that's already open instead of starting a second copy

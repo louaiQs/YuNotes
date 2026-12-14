@@ -593,7 +593,7 @@ public sealed class AiStudyTests
     {
         var png = new byte[] { 1 };
         var pages = new[] { new AiPage("Page 1", new[] { png }, Page()) };
-        foreach (var r in new[] { AiTasks.StudyCards(pages), AiTasks.CheckWork(png, Page()), AiTasks.Ask("q", pages, Array.Empty<(string, string)>()), AiTasks.Summary(pages) })
+        foreach (var r in new[] { AiTasks.StudyCards(pages), AiTasks.CheckWork(png, Page()), AiTasks.MakeTable(png, Page()), AiTasks.Ask("q", pages, Array.Empty<(string, string)>()), AiTasks.Summary(pages) })
             CheckClosed(r.Schema!);
 
         // All three services want every property required and no others allowed.

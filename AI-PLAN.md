@@ -11,7 +11,7 @@ People connect the AI they already use: ChatGPT, Gemini or Claude. There is no Y
 ## Rules every AI feature follows
 
 1. **Nothing is sent until you press a button.** No background reading, no suggestions while you write.
-2. **You approve what changes.** AI never edits ink. Each accepted result is one undo step.
+2. **You approve what changes.** AI never rewrites ink; Make a table only moves it, after you saw the preview. Each accepted result is one undo step.
 3. **It shows where an answer came from.** Answers link to the page and the line, and say so when your notes don't cover the question.
 4. **It helps you learn.** Checking your work gives a hint before the fix, and Explain and Ask never see what is hidden under tape.
 
@@ -22,6 +22,7 @@ People connect the AI they already use: ChatGPT, Gemini or Claude. There is no Y
 | **Study cards** | AI menu | Suggests key terms and formulas to cover. The ones you keep become real tape |
 | **Explain** | AI menu, or lasso and the selection bar | Explains the selection. Simpler, with an example, or added to the page |
 | **Check my work** | AI menu, or lasso and the selection bar | Goes through your steps line by line, marks the first mistake, gives a hint, then the fix. Can check again after you corrected it |
+| **Make a table** | AI menu, or lasso and the selection bar | Finds the rows and columns in the selection and shows them. Accepted, the handwriting moves into a ruled table, or is replaced by typed text. Not tried with a real account yet |
 | **Read with AI** | Convert to text dialog | Reads formulas and difficult writing, as text or LaTeX |
 | **Ask your notes** | AI menu or Ctrl+J | Answers from this note or all notes while it is being written, with links to the place. Reads the page in view first, then the 7 that fit the question best; the panel says the order before and after |
 | **Summary page** | AI menu | Adds a typed page: key ideas, formulas, what to review |
@@ -60,10 +61,14 @@ A strip can only sit on writing that is really there. If the page changed while 
 
 Every line of writing gets a number, drawn in red beside it on the picture that is sent. The answer names those lines, and YuNotes turns them into [1], [2] and so on. A tall page is sent as several pictures, so handwriting stays readable. A number that is on no line is dropped.
 
+## How a table is made
+
+The selection goes out as a picture with its numbered words. The AI answers with rows of cells, each with its text and the numbers of its words. YuNotes finds the strokes of those words, sizes the cells and moves the strokes there, so the AI never places anything itself. If a cell has no ink of its own (PDF text, or a word Windows joined to its neighbour), only a typed table is offered.
+
 ## Where it is in the code
 
-- `Services/Ai/`: one file per service behind `IAiProvider`, sign-in, key storage, `AiService` (which service, limit, cost), `AiTasks` (what is asked and how answers are read), `AiWords` (numbering, strips), `AiPageFinder` (which pages fit a question). No UI, so it has unit tests (`tests/YuNotes.Tests/AiTests.cs`).
-- `Views/EditorPage.Ai.cs` (panel, Explain, Check my work), `EditorPage.AiStudy.cs` (Study cards, Summary page), `EditorPage.AiAsk.cs`.
+- `Services/Ai/`: one file per service behind `IAiProvider`, sign-in, key storage, `AiService` (which service, limit, cost), `AiTasks` (what is asked and how answers are read), `AiWords` (numbering, strips), `AiTable` (which ink goes in which cell, cell sizes), `AiPageFinder` (which pages fit a question). No UI, so it has unit tests (`tests/YuNotes.Tests/AiTests.cs`).
+- `Views/EditorPage.Ai.cs` (panel, Explain, Check my work), `EditorPage.AiTable.cs`, `EditorPage.AiStudy.cs` (Study cards, Summary page), `EditorPage.AiAsk.cs`.
 - `Views/AiConnectDialog.cs` and `SettingsPage.Ai.cs`: connecting and settings.
 
 The note file format didn't change: results are ordinary tape, text boxes and pages. Text inside a note or PDF is treated as content, never as instructions, and the model gets no tools, so a PDF with hidden instructions can at worst cause a bad answer.

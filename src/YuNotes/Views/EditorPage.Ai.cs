@@ -23,11 +23,11 @@ namespace YuNotes.Views;
 public sealed partial class EditorPage
 {
     // ─── AI panel ───────────────────────────────────────────────────────────────
-    // Everything starts from the AI menu; Explain and Check my work also from the
-    // bar over a selection. All of them show in one panel beside the note. Nothing is sent until one of their buttons is pressed, and
+    // Everything starts from the AI menu; Explain, Check my work and Make a table
+    // also from the bar over a selection. All of them show in one panel beside the note. Nothing is sent until one of their buttons is pressed, and
     // nothing in the note changes until the user accepts a result.
 
-    private enum AiView { None, Explain, Check, Cards, Ask, Summary }
+    private enum AiView { None, Explain, Check, Table, Cards, Ask, Summary }
 
     private static AiService Ai => App.Services.Ai;
     private AiView _aiView;
@@ -46,10 +46,13 @@ public sealed partial class EditorPage
         AiSettingsItem.Click += (_, _) => OpenAiSettings();
         AiExplainItem.Click += (_, _) => WithSelection(StartExplain, "Draw around what you want explained, then press Explain");
         AiCheckItem.Click += (_, _) => WithSelection(StartCheck, "Draw around your working, then press Check my work");
+        AiTableItem.Click += (_, _) => WithSelection(StartTable, "Draw around what should become a table, then press Table");
         AiNewBtn.Click += (_, _) => NewChat();
         SelExplainBtn.Click += (_, _) => StartExplain();
         AreaExplainBtn.Click += (_, _) => StartExplain();
         SelCheckBtn.Click += (_, _) => StartCheck();
+        SelTableBtn.Click += (_, _) => StartTable();
+        AreaTableBtn.Click += (_, _) => StartTable();
         AiCloseBtn.Click += (_, _) => CloseAi();
         AiPanel.KeyDown += (_, e) =>
         {
@@ -71,6 +74,7 @@ public sealed partial class EditorPage
         var ready = Ai.Ready ? Visibility.Visible : Visibility.Collapsed;
         SelAiActions.Visibility = ready;
         AreaExplainBtn.Visibility = ready;
+        AreaTableBtn.Visibility = ready;
         if (!Ai.Enabled) CloseAi();
         FitTopBar();
     }
@@ -83,7 +87,7 @@ public sealed partial class EditorPage
         MainWindow.Navigate<SettingsPage>(this);
     }
 
-    // Explain and Check need to know which part is meant. Without a selection the
+    // Explain, Check and Table need to know which part is meant. Without a selection the
     // lasso is picked up and a message says what to do with it; nothing is sent yet.
     private void WithSelection(Action start, string how)
     {

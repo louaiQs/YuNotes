@@ -838,6 +838,18 @@ public sealed class PageRenderer
         catch { return t.Height; }
     }
 
+    /// <summary>The room its text takes up when it wraps at the box's width.</summary>
+    public static (double Width, double Height) MeasureText(TextElement t)
+    {
+        try
+        {
+            using var fmt = CreateTextFormat(t);
+            using var layout = new CanvasTextLayout(CanvasDevice.GetSharedDevice(), t.Text ?? "", fmt, (float)t.Width, 100000f);
+            return (layout.LayoutBounds.Width, layout.LayoutBounds.Height);
+        }
+        catch { return (t.Width, t.Height); }
+    }
+
     /// <summary>Every word of a typed text box with its place on the page. A
     /// rotated box comes back as one piece.</summary>
     public static List<(string Word, Rect Box)> TypedWords(TextElement t)
