@@ -312,70 +312,66 @@
         </Setter>
     </Style>
 
-    <!-- GridViewItem style for note cards: shadow elevation + implicit scale on hover/press.
-         Uses UIElement.Scale + Vector3Transition for the spring effect (no Storyboard needed,
-         avoiding the WAS 1.5 XAML compiler limitation with non-UIElement Storyboard targets). -->
+    <Style x:Key="LibraryAction" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Foreground" Value="{ThemeResource AppTextSecondaryBrush}" />
+    </Style>
+
+    <!-- Both note layouts share the same focus, hover and multi-selection states. -->
     <Style x:Key="NoteCardContainerStyle" TargetType="GridViewItem">
-        <Setter Property="Margin" Value="0,0,12,12" />
+        <Setter Property="Margin" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="GridViewItem">
-                    <Grid x:Name="CardGrid"
-                          CornerRadius="14"
-                          CenterPoint="88,131,0"
-                          Translation="0,0,6">
-                        <Grid.Shadow>
-                            <ThemeShadow />
-                        </Grid.Shadow>
-                        <Grid.ScaleTransition>
-                            <Vector3Transition Duration="0:0:0.2" />
-                        </Grid.ScaleTransition>
+                    <!-- Keep whitespace inside a note clickable without covering its menu. -->
+                    <Grid x:Name="CardGrid" Background="Transparent"
+                          CornerRadius="14">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="HoverBorder.Opacity" Value="1" />
-                                        <Setter Target="CardGrid.Scale" Value="1.035,1.035,1" />
+                                        <Setter Target="HoverBorder.Opacity" Value="0.55" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="HoverBorder.Opacity" Value="1" />
-                                        <Setter Target="CardGrid.Scale" Value="0.96,0.96,1" />
+                                        <Setter Target="HoverBorder.Opacity" Value="0.55" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Selected">
                                     <VisualState.Setters>
-                                        <Setter Target="SelTint.Opacity" Value="0.22" />
-                                        <Setter Target="SelBorder.Opacity" Value="1" />
+                                        <Setter Target="SelTint.Opacity" Value="0.11" />
+                                        <Setter Target="SelBorder.Opacity" Value="0.62" />
                                         <Setter Target="CheckBadge.Opacity" Value="1" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="PointerOverSelected">
                                     <VisualState.Setters>
-                                        <Setter Target="SelTint.Opacity" Value="0.22" />
-                                        <Setter Target="SelBorder.Opacity" Value="1" />
+                                        <Setter Target="SelTint.Opacity" Value="0.11" />
+                                        <Setter Target="SelBorder.Opacity" Value="0.62" />
                                         <Setter Target="CheckBadge.Opacity" Value="1" />
-                                        <Setter Target="CardGrid.Scale" Value="1.035,1.035,1" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="PressedSelected">
                                     <VisualState.Setters>
-                                        <Setter Target="SelTint.Opacity" Value="0.22" />
-                                        <Setter Target="SelBorder.Opacity" Value="1" />
+                                        <Setter Target="SelTint.Opacity" Value="0.11" />
+                                        <Setter Target="SelBorder.Opacity" Value="0.62" />
                                         <Setter Target="CheckBadge.Opacity" Value="1" />
-                                        <Setter Target="CardGrid.Scale" Value="0.96,0.96,1" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="SelectedUnfocused">
                                     <VisualState.Setters>
-                                        <Setter Target="SelTint.Opacity" Value="0.22" />
-                                        <Setter Target="SelBorder.Opacity" Value="1" />
+                                        <Setter Target="SelTint.Opacity" Value="0.11" />
+                                        <Setter Target="SelBorder.Opacity" Value="0.62" />
                                         <Setter Target="CheckBadge.Opacity" Value="1" />
                                     </VisualState.Setters>
                                 </VisualState>
@@ -388,6 +384,8 @@
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch" />
 
+                        <!-- Apply opacity directly. Implicit OpacityTransition on these
+                             state targets crashes WinUI during pointer state changes. -->
                         <Border x:Name="HoverBorder"
                                 CornerRadius="14"
                                 BorderThickness="1"
@@ -397,31 +395,31 @@
 
                         <Border x:Name="SelTint"
                                 CornerRadius="14"
-                                Background="{ThemeResource AppAccentSoftBrush}"
+                                Background="{ThemeResource AppAccentBrush}"
                                 Opacity="0"
                                 IsHitTestVisible="False" />
                         <Border x:Name="SelBorder"
                                 CornerRadius="14"
-                                BorderThickness="2.5"
+                                BorderThickness="1"
                                 BorderBrush="{ThemeResource AppAccentBrush}"
                                 Opacity="0"
                                 IsHitTestVisible="False" />
 
                         <Border x:Name="CheckBadge"
-                                Width="28" Height="28"
+                                Width="23" Height="23"
                                 CornerRadius="14"
                                 Background="{ThemeResource AppAccentBrush}"
                                 BorderBrush="{ThemeResource AppSurfaceBrush}"
                                 BorderThickness="2"
                                 HorizontalAlignment="Right"
-                                VerticalAlignment="Top"
-                                Margin="0,8,8,0"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Margin="0,8,8,8"
                                 Opacity="0"
                                 IsHitTestVisible="False">
                             <FontIcon Glyph="&#xE5CA;"
                                       FontSize="16"
                                       FontFamily="{StaticResource MaterialIconsFamily}"
-                                      Foreground="White" />
+                                      Foreground="{ThemeResource OnAccentBrush}" />
                         </Border>
                     </Grid>
                 </ControlTemplate>

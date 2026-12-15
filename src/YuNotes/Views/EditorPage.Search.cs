@@ -44,19 +44,19 @@ public sealed partial class EditorPage
 
     private void OpenSearch()
     {
-        // Keep the find bar clear of the floating toolbar when it's docked
-        // along the top or right edge.
-        var pos = App.Services.Settings.Current.ToolbarPosition;
-        SearchPanel.Margin = new Thickness(0, pos == ToolbarPosition.Top ? 84 : 14,
-                                           pos == ToolbarPosition.Right ? 84 : 14, 0);
+        ExitFocusMode();
         SearchPanel.Visibility = Visibility.Visible;
         SearchBox.Focus(FocusState.Programmatic);
         SearchBox.SelectAll();
+        if (_pendingSearch is null && !string.IsNullOrWhiteSpace(SearchBox.Text)) RunSearch();
     }
 
     private void CloseSearch()
     {
         SearchPanel.Visibility = Visibility.Collapsed;
+        _searchDebounce.Stop();
+        _searchReading = false;
+        _pendingSearch = null;
         _searchVersion++;
         _searchMatches.Clear();
         _searchMatchIndex = -1;
@@ -79,6 +79,8 @@ public sealed partial class EditorPage
 
     private async void RunSearch()
     {
+        if (SearchPanel.Visibility != Visibility.Visible) return;
+        _searchReading = false;
         int version = ++_searchVersion;
         var q = SearchBox.Text?.Trim() ?? "";
         if (string.IsNullOrEmpty(q) || _doc is null)

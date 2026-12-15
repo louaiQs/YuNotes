@@ -456,23 +456,23 @@
                                         <ComboBoxItem Content="Dark" />
                                     </ComboBox>
                                 </controls:SettingRow>
-                                <controls:SettingRow Title="Liquid glass" SettingKey="glass"
-                                                     Description="Draw the floating toolbar as refractive glass. Off uses plain acrylic."
-                                                     Keywords="glass acrylic blur toolbar">
-                                    <ToggleSwitch x:Name="LiquidGlassToggle" OnContent="" OffContent="" MinWidth="0" />
-                                </controls:SettingRow>
                                 <controls:SettingRow Title="Seamless pages" SettingKey="seamless"
-                                                     Description="No gap between pages."
+                                                     Description="Remove the gap between pages while scrolling."
                                                      Keywords="page gap continuous">
                                     <ToggleSwitch x:Name="SeamlessPagesToggle" OnContent="" OffContent="" MinWidth="0" />
                                 </controls:SettingRow>
-                                <controls:SettingRow Title="Hide zoom bar" SettingKey="zoombar" Keywords="zoom bar editor">
+                                <controls:SettingRow Title="Hide zoom bar" Description="Keep more of the page visible while you write." SettingKey="zoombar" Keywords="zoom bar editor">
                                     <ToggleSwitch x:Name="HideZoomBarToggle" OnContent="" OffContent="" MinWidth="0" />
                                 </controls:SettingRow>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource GroupCardStyle}">
                             <StackPanel>
+                                <controls:SettingRow Title="Liquid glass" SettingKey="glass"
+                                                     Description="Show a refractive glass effect on the floating toolbar."
+                                                     Keywords="glass acrylic blur toolbar">
+                                    <ToggleSwitch x:Name="LiquidGlassToggle" OnContent="" OffContent="" MinWidth="0" />
+                                </controls:SettingRow>
                                 <controls:SettingRow Title="Toolbar position" SettingKey="tbpos" Keywords="toolbar top bottom left right dock">
                                     <ComboBox x:Name="ToolbarPositionCombo" Width="200">
                                         <ComboBoxItem Content="Top" />
@@ -492,13 +492,13 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="56" />
                                             </Grid.ColumnDefinitions>
-                                            <FontIcon Glyph="&#xe3d3;" FontSize="14" VerticalAlignment="Center"
+                                            <FontIcon Glyph="&#xe9f7;" FontSize="14" VerticalAlignment="Center"
                                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                             <Slider x:Name="ToolbarSizeSlider" Grid.Column="1" VerticalAlignment="Center"
                                                     Minimum="60" Maximum="160" StepFrequency="5" SmallChange="5" LargeChange="10"
                                                     TickFrequency="20" TickPlacement="Outside" IsThumbToolTipEnabled="False"
                                                     AutomationProperties.Name="Toolbar size" />
-                                            <FontIcon Grid.Column="2" Glyph="&#xe3d3;" FontSize="22" VerticalAlignment="Center"
+                                            <FontIcon Grid.Column="2" Glyph="&#xe9f7;" FontSize="22" VerticalAlignment="Center"
                                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                             <TextBlock x:Name="ToolbarSizeLabel" Grid.Column="3" Text="100%"
                                                        VerticalAlignment="Center" HorizontalAlignment="Right"

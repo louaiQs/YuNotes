@@ -4,14 +4,44 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="LibraryDrawerBrush" Color="#F2F2F7" />
+            <SolidColorBrush x:Key="LibraryDangerBrush" Color="#B32A39" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#6651C8" Opacity="0.84" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#6651C8" Opacity="0.72" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#6651C8" Opacity="0.84" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#6651C8" Opacity="0.72" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#6651C8" Opacity="0.84" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#6651C8" Opacity="0.72" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#6651C8" Opacity="0.84" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#6651C8" Opacity="0.72" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#6651C8" Opacity="0.84" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#6651C8" Opacity="0.72" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#6651C8" Opacity="0.84" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#6651C8" Opacity="0.72" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#6651C8" Opacity="1" />
+            <SolidColorBrush x:Key="LibraryBackgroundBrush" Color="#F6FBFBFD" />
+            <SolidColorBrush x:Key="LibrarySidebarBrush" Color="#CDF1F1F6" />
+            <SolidColorBrush x:Key="LibraryCardBrush" Color="#EEFFFFFF" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="LibraryTitleBrush" Color="#1E1E29" />
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="Transparent" />
             <AcrylicBrush x:Key="AppSurfaceBrush"
                           TintColor="#F5F6FC"
                           TintOpacity="0.5"
                           FallbackColor="#D9F5F6FC" />
             <SolidColorBrush x:Key="AppSurfaceVariantBrush" Color="#CCEFF1F5" />
-            <SolidColorBrush x:Key="AppAccentBrush" Color="#FF5B6BFF" />
-            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FFE7EAFF" />
+            <SolidColorBrush x:Key="AppAccentBrush" Color="#FF6651C8" />
+            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FFE9E4FF" />
             <SolidColorBrush x:Key="AppSuccessBrush" Color="#FF1E8E4E" />
             <SolidColorBrush x:Key="AppDangerBrush" Color="#FFC42B1C" />
             <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FF1B1F2A" />
@@ -19,7 +49,7 @@
             <SolidColorBrush x:Key="AppBorderBrush" Color="#C8E3E5EC" />
             <!-- Sidebar rows, and the lines that join subfolders to their folder. -->
             <SolidColorBrush x:Key="SidebarHoverBrush" Color="#FFE9EAEE" />
-            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FFDFE1E8" />
+            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FFE4DFFE" />
             <SolidColorBrush x:Key="SidebarLineBrush" Color="#FFCDD0D8" />
             <SolidColorBrush x:Key="AppSeparatorBrush" Color="#60000000" />
             <!-- Soft hairline for window chrome (top/status bars) that sit on the
@@ -34,15 +64,15 @@
 
             <!-- Override the default ToggleButton "checked" appearance so active
                  tools get a clear filled background, not just a thin border. -->
-            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#FFE7EAFF" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#FFD9DEFF" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#FFCAD0FF" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FF5B6BFF" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FF5B6BFF" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FF5B6BFF" />
-            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#FF5B6BFF" />
-            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#FF5B6BFF" />
-            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#FF5B6BFF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#FFE9E4FF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#FFDED6FF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#FFD4CAFF" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FF6651C8" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FF6651C8" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FF6651C8" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#FF6651C8" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#FF6651C8" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#FF6651C8" />
 
             <!-- ── Transient surfaces (menus, flyouts, dialogs, tooltips) ──
                  Lightweight-styling overrides that re-skin the default WinUI
@@ -81,22 +111,52 @@
             <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="AppBorderBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="LibraryDrawerBrush" Color="#1E1F24" />
+            <SolidColorBrush x:Key="LibraryDangerBrush" Color="#FF979C" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#BBAEFF" Opacity="0.84" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#BBAEFF" Opacity="0.72" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#BBAEFF" Opacity="0.84" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#BBAEFF" Opacity="0.72" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#BBAEFF" Opacity="0.84" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#BBAEFF" Opacity="0.72" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#BBAEFF" Opacity="0.84" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#BBAEFF" Opacity="0.72" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#BBAEFF" Opacity="0.84" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#BBAEFF" Opacity="0.72" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#BBAEFF" Opacity="0.84" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#BBAEFF" Opacity="0.72" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#BBAEFF" Opacity="1" />
+            <SolidColorBrush x:Key="LibraryBackgroundBrush" Color="#F517181C" />
+            <SolidColorBrush x:Key="LibrarySidebarBrush" Color="#C01E1F24" />
+            <SolidColorBrush x:Key="LibraryCardBrush" Color="#EB25262D" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="#252038" />
+            <SolidColorBrush x:Key="LibraryTitleBrush" Color="#F5F4FA" />
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="Transparent" />
             <AcrylicBrush x:Key="AppSurfaceBrush"
-                          TintColor="#1C1F28"
+                          TintColor="#24252B"
                           TintOpacity="0.6"
-                          FallbackColor="#CC1C1F28" />
-            <SolidColorBrush x:Key="AppSurfaceVariantBrush" Color="#99252934" />
-            <SolidColorBrush x:Key="AppAccentBrush" Color="#FF7E8BFF" />
-            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FF2B3052" />
+                          FallbackColor="#CC24252B" />
+            <SolidColorBrush x:Key="AppSurfaceVariantBrush" Color="#992D2E36" />
+            <SolidColorBrush x:Key="AppAccentBrush" Color="#FFBBAEFF" />
+            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FF39324E" />
             <SolidColorBrush x:Key="AppSuccessBrush" Color="#FF4CC38A" />
             <SolidColorBrush x:Key="AppDangerBrush" Color="#FFFF99A4" />
-            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FFF1F2F6" />
-            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FFA2A8B9" />
-            <SolidColorBrush x:Key="AppBorderBrush" Color="#C82A2E39" />
+            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#FFF5F4FA" />
+            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FFABABBA" />
+            <SolidColorBrush x:Key="AppBorderBrush" Color="#C837373F" />
             <!-- Sidebar rows, and the lines that join subfolders to their folder. -->
             <SolidColorBrush x:Key="SidebarHoverBrush" Color="#FF2B2B30" />
-            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FF35353E" />
+            <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FF343044" />
             <SolidColorBrush x:Key="SidebarLineBrush" Color="#FF414147" />
             <SolidColorBrush x:Key="AppSeparatorBrush" Color="#70FFFFFF" />
             <SolidColorBrush x:Key="AppChromeHairlineBrush" Color="#20FFFFFF" />
@@ -105,17 +165,17 @@
                           TintColor="#2D323F"
                           TintOpacity="0.75"
                           FallbackColor="#E02D323F" />
-            <SolidColorBrush x:Key="CanvasBackgroundBrush" Color="#FF1A1C24" />
+            <SolidColorBrush x:Key="CanvasBackgroundBrush" Color="#FF15161A" />
 
-            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#FF2B3052" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#FF353B64" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#FF3D447A" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FF7E8BFF" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FF7E8BFF" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FF7E8BFF" />
-            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#FF7E8BFF" />
-            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#FF7E8BFF" />
-            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#FF7E8BFF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#FF39324E" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#FF453A60" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#FF514572" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFBBAEFF" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFBBAEFF" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFBBAEFF" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#FFBBAEFF" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#FFBBAEFF" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#FFBBAEFF" />
 
             <!-- Transient-surface glass — see the Light dictionary for details. -->
             <SolidColorBrush x:Key="AppPopupCardBrush" Color="#FF3C4252" />
@@ -145,6 +205,13 @@
              menus, flyouts, dialogs, tooltips) fall back to WinUI's own
              high-contrast styles, which already follow those colours. -->
         <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="LibraryDrawerBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LibraryDangerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LibraryBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LibrarySidebarBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LibraryCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="LibraryTitleBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AppSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AppSurfaceVariantBrush" Color="{ThemeResource SystemColorWindowColor}" />

@@ -59,7 +59,7 @@ public sealed partial class PageCanvas
             Width = Math.Max(120, t.Width),
             Padding = new Thickness(6),
             BorderThickness = new Thickness(1),
-            BorderBrush = (Brush)Application.Current.Resources["AppAccentBrush"],
+            BorderBrush = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush"),
             Background = new SolidColorBrush(Color.FromArgb(245, 255, 255, 255)),
             Foreground = new SolidColorBrush(t.Color)
         };
@@ -107,16 +107,17 @@ public sealed partial class PageCanvas
             MinWidth = 24,
             TextAlignment = TextAlignment.Center
         };
+        var icons = (FontFamily)Application.Current.Resources["MaterialIconsFamily"];
         var shrinkBtn = new Button
         {
-            Content = new FontIcon { Glyph = "", FontSize = 11 },
+            Content = new FontIcon { FontFamily = icons, Glyph = "\uEADD", FontSize = 16 },
             AllowFocusOnInteraction = false,
             Padding = new Thickness(6, 3, 6, 3),
             CornerRadius = new CornerRadius(6)
         };
         var growBtn = new Button
         {
-            Content = new FontIcon { Glyph = "", FontSize = 11 },
+            Content = new FontIcon { FontFamily = icons, Glyph = "\uEAE2", FontSize = 16 },
             AllowFocusOnInteraction = false,
             Padding = new Thickness(6, 3, 6, 3),
             CornerRadius = new CornerRadius(6)
@@ -129,7 +130,7 @@ public sealed partial class PageCanvas
         var sep = new Border
         {
             Width = 1, Height = 16,
-            Background = (Brush)Application.Current.Resources["AppBorderBrush"],
+            Background = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(2, 0, 2, 0)
         };
@@ -145,7 +146,7 @@ public sealed partial class PageCanvas
         fmtPanel.Children.Add(italicBtn);
         fmtPanel.Children.Add(sep);
         fmtPanel.Children.Add(colorBtn);
-        fmtPanel.Children.Add(new Border { Width = 1, Height = 16, Background = (Brush)Application.Current.Resources["AppBorderBrush"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 2, 0) });
+        fmtPanel.Children.Add(new Border { Width = 1, Height = 16, Background = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 2, 0) });
         fmtPanel.Children.Add(shrinkBtn);
         fmtPanel.Children.Add(sizeLabel);
         fmtPanel.Children.Add(growBtn);
@@ -153,8 +154,8 @@ public sealed partial class PageCanvas
         _fmtBar = new Border
         {
             Child = fmtPanel,
-            Background = (Brush)Application.Current.Resources["AppToolbarBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["AppBorderBrush"],
+            Background = ThemeBrushes.Brush(ActualTheme, "AppToolbarBrush"),
+            BorderBrush = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Translation = new Vector3(0, 0, 16)

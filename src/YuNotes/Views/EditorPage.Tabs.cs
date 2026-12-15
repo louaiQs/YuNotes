@@ -12,10 +12,6 @@ using YuNotes.Models;
 
 namespace YuNotes.Views;
 
-// Opens a note in a new editor tab (Ctrl+click on Home) instead of replacing
-// the note in the current tab.
-public sealed record EditorTabRequest(string Path);
-
 // Shows the window's tabs as they are (a window made from a dragged-out tab).
 public sealed class EditorResume
 {
@@ -38,6 +34,24 @@ internal sealed class EditorTabs
 
     public OpenTab? Find(string path) =>
         List.FirstOrDefault(t => t.Path.Length > 0 && string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase));
+
+    // Home leaves this window's tabs alive. A new path gets a tab at the end,
+    // and reopening a path keeps the loaded document, its history and tab order.
+    public int GetOrAdd(string path, Document? document = null)
+    {
+        if (Find(path) is { } existing)
+        {
+            existing.Doc ??= document;
+            return List.IndexOf(existing);
+        }
+
+        List.Add(new OpenTab
+        {
+            Path = path, Doc = document,
+            Title = document?.Info.Title ?? Path.GetFileNameWithoutExtension(path),
+        });
+        return List.Count - 1;
+    }
 }
 
 public sealed partial class EditorPage
@@ -45,11 +59,9 @@ public sealed partial class EditorPage
     // ─── Tabs ────────────────────────────────────────────────────────────────────
     // Several notes open in one window. The tab list belongs to the window
     // (MainWindow.Tabs) so it survives going back to Home and opening the
-    // editor again; each window has its own. Tabs can be reordered, dragged
-    // out into a new window, or dropped onto another window's tab strip. Opening a note from Home
-    // replaces the current tab (as before tabs existed); new tabs come from the
-    // + at the end of the tab strip, Ctrl+T, Ctrl+click on Home, or "Open to
-    // edit" in side by side. The strip is always shown, even with one tab.
+    // editor again. Home, the title menu and Ctrl+T all reuse open notes.
+    // The + button creates a fresh note.
+    // A single note uses the header alone; multiple notes show the tab strip.
     //
     // Only the active tab can hold unsaved changes: leaving a tab saves it
     // (or asks, when autosave is off), so background tabs are always clean.
@@ -87,7 +99,37 @@ public sealed partial class EditorPage
         TabStrip.TabDroppedOutside += OnTabDroppedOutside;
         TabStrip.TabStripDragOver += OnTabStripDragOver;
         TabStrip.TabStripDrop += OnTabStripDrop;
-        TabAddFlyout.Opening += (_, __) => RebuildNewTabFlyout(TabAddFlyout);
+
+        // With one tab, its header also serves as the drag source and drop target.
+        TopBarTitleBtn.DragStarting += (_, args) =>
+        {
+            if (_switchingTab || ActiveTab is not { } tab) { args.Cancel = true; return; }
+            StartTabDrag(tab, args.Data);
+        };
+        TopBarTitleBtn.DropCompleted += (_, _) => s_drag = null;
+        TopBarTitleBtn.AllowDrop = true;
+        TopBarTitleBtn.DragOver += OnTabStripDragOver;
+        TopBarTitleBtn.Drop += OnTabStripDrop;
+        TabAddFlyout.Opening += (_, _) => PrepareNewTabPicker();
+        TabAddFlyout.Opened += (_, _) => TabSearch.Focus(FocusState.Programmatic);
+        TabAddFlyout.Closed += (_, _) =>
+        {
+            _pickerVersion++;
+            _tabCandidates = null;
+            TabMatches.ItemsSource = null;
+            _requestedPreviews.Clear();
+        };
+        TabSearch.TextChanged += (_, _) => FilterTabPicker();
+        TabSearch.PreviewKeyDown += TabSearch_KeyDown;
+        TabMatches.ItemClick += async (_, e) =>
+        {
+            if (e.ClickedItem is HomePage.RecentItem note) await ChooseTabAsync(note);
+        };
+        TabMatches.ContainerContentChanging += (list, e) =>
+        {
+            if (!e.InRecycleQueue && e.Item is HomePage.RecentItem note && _requestedPreviews.Add(note.Path))
+                _ = HomePage.LoadThumbnailAsync(note, note.Path);
+        };
     }
 
     // The note a navigation to the editor would open, if it names one.
@@ -96,7 +138,6 @@ public sealed partial class EditorPage
         Document d => d.Info.FilePath,
         string p => p,
         EditorOpenRequest r => r.Path,
-        EditorTabRequest t => t.Path,
         _ => null,
     };
 
@@ -111,22 +152,14 @@ public sealed partial class EditorPage
             if (_activeTab >= 0) ActivateTab(_activeTab);
             return;
         }
-        string? path = null;
-        Document? doc = null;
-        bool newTab = false;
-        switch (param)
-        {
-            case Document d: doc = d; path = d.Info.FilePath ?? ""; break;
-            case string p: path = p; break;
-            case EditorOpenRequest r: _pendingSearch = (r.Query, r.PageIndex); path = r.Path; break;
-            case EditorTabRequest t: path = t.Path; newTab = true; break;
-        }
         PruneMissingTabs();
-        if (path is null) return;
+        if (PathOf(param) is not { } path) return;
+        if (param is EditorOpenRequest request)
+            _pendingSearch = (request.Query, request.PageIndex);
 
         // Coming back (e.g. from Settings) to a note that has since moved to
         // another window: show this window's tabs instead of a second copy.
-        if (_tabs.FindIndex(t => SamePath(t.Path, path)) < 0
+        if (_tabSet.Find(path) is null
             && MainWindow.FindOpenTab(path) is { } elsewhere
             && !ReferenceEquals(elsewhere.Window, MainWindow.Of(this)))
         {
@@ -136,34 +169,7 @@ public sealed partial class EditorPage
             return;
         }
 
-        int idx = _tabs.FindIndex(t => SamePath(t.Path, path));
-        if (idx >= 0)
-        {
-            if (doc is not null) _tabs[idx].Doc = doc;
-        }
-        else
-        {
-            var tab = new OpenTab
-            {
-                Path = path,
-                Doc = doc,
-                Title = doc?.Info.Title ?? System.IO.Path.GetFileNameWithoutExtension(path),
-            };
-            if (newTab || ActiveTab is null)
-            {
-                _tabs.Add(tab);
-                idx = _tabs.Count - 1;
-            }
-            else
-            {
-                // Replace the note in the current tab. It was already saved or
-                // discarded when the editor was left.
-                if (ActiveTab!.Doc is { } old) App.Services.History.Forget(old);
-                _tabs[_activeTab] = tab;
-                idx = _activeTab;
-            }
-        }
-        ActivateTab(idx);
+        ActivateTab(_tabSet.GetOrAdd(path, param as Document));
     }
 
     // Tabs whose note was moved, trashed or deleted from Home are closed.
@@ -226,7 +232,9 @@ public sealed partial class EditorPage
                 TabStrip.TabItems.Add(item);
             }
             TabStrip.SelectedIndex = _activeTab;
-            TabStrip.Visibility = _tabs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TopBarTitleBtn.CanDrag = _tabs.Count == 1;
+            TopBarTitleBtn.ContextFlyout = ActiveTab is { } current ? BuildTabContextMenu(current) : null;
+            TabStrip.Visibility = _tabs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _suppressTabEvents = false; }
     }
@@ -332,8 +340,7 @@ public sealed partial class EditorPage
         try
         {
             if (!await LeaveActiveTabAsync()) return;
-            _tabs.Add(new OpenTab { Path = path, Title = System.IO.Path.GetFileNameWithoutExtension(path) });
-            ActivateTab(_tabs.Count - 1);
+            ActivateTab(_tabSet.GetOrAdd(path));
         }
         finally { _switchingTab = false; }
     }
@@ -343,25 +350,9 @@ public sealed partial class EditorPage
     private List<string> CandidateNotePaths(Func<string, bool>? exclude = null, int max = 25)
     {
         var s = App.Services.Settings.Current;
-        var root = s.DocumentsFolder;
-        var all = new List<string>();
-        try
-        {
-            if (Directory.Exists(root))
-                all.AddRange(Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
-                    .Where(p => p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".yunote", StringComparison.OrdinalIgnoreCase))
-                    .Where(p => !p.Contains($"{System.IO.Path.DirectorySeparatorChar}_trash", StringComparison.OrdinalIgnoreCase)
-                             && !p.Contains($"{System.IO.Path.DirectorySeparatorChar}_archive", StringComparison.OrdinalIgnoreCase)));
-        }
-        catch { }
-        return s.RecentDocuments.Where(all.Contains)
-            .Concat(all.Except(s.RecentDocuments).OrderBy(p => System.IO.Path.GetFileNameWithoutExtension(p), StringComparer.CurrentCultureIgnoreCase))
-            .Where(p => exclude is null || !exclude(p))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(max).ToList();
+        return Services.LibrarySearch.TabCandidates(s.DocumentsFolder, s.RecentDocuments, exclude, max);
     }
 
-    // "Note name  ·  Folder" (folder left out for notes in the root).
     private static string NoteMenuLabel(string path)
     {
         var root = App.Services.Settings.Current.DocumentsFolder;
@@ -370,33 +361,86 @@ public sealed partial class EditorPage
         return System.IO.Path.GetFileNameWithoutExtension(path) + (inRoot ? "" : $"  ·  {System.IO.Path.GetFileName(dir)}");
     }
 
-    private void RebuildNewTabFlyout(MenuFlyout flyout)
+    private int _pickerVersion;
+    private List<HomePage.RecentItem>? _tabCandidates;
+    private readonly HashSet<string> _requestedPreviews = new(StringComparer.OrdinalIgnoreCase);
+
+    private async void PrepareNewTabPicker()
     {
-        flyout.Items.Clear();
-        var open = CandidateNotePaths(p => _tabs.Any(t => SamePath(t.Path, p)));
-        flyout.Items.Add(new MenuFlyoutItem { Text = "Open in a new tab:", IsEnabled = false });
-        foreach (var p in open)
+        int version = ++_pickerVersion;
+        TabSearch.Text = "";
+        TabSummary.Text = "Finding notes…";
+        TabMatches.MaxHeight = Math.Clamp(XamlRoot.Size.Height - 235, 90, 360);
+        var settings = App.Services.Settings.Current;
+        string root = settings.DocumentsFolder;
+        var pinned = settings.PinnedNotes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var recent = settings.RecentDocuments.ToArray();
+        var opened = _tabs.Select(t => t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
         {
-            var item = new MenuFlyoutItem { Text = NoteMenuLabel(p) };
-            string path = p;
-            item.Click += async (_, __) => await OpenInNewTabAsync(path);
-            flyout.Items.Add(item);
+            var paths = await Task.Run(() => Services.LibrarySearch.TabCandidates(root, recent, opened.Contains, int.MaxValue));
+            if (version != _pickerVersion) return;
+            _tabCandidates = paths.OrderByDescending(pinned.Contains).Select(path =>
+            {
+                var dir = System.IO.Path.GetRelativePath(root, System.IO.Path.GetDirectoryName(path)!);
+                return new HomePage.RecentItem
+                {
+                    Path = path, Title = System.IO.Path.GetFileNameWithoutExtension(path),
+                    FolderName = dir == "." ? "Home" : dir.Replace("\\", " / "), IsPinned = pinned.Contains(path)
+                };
+            }).ToList();
+            FilterTabPicker();
         }
-        if (open.Count == 0)
-            flyout.Items.Add(new MenuFlyoutItem { Text = "No other notes to open", IsEnabled = false });
-        if (_tabs.Count > 0)
+        catch (Exception ex)
         {
-            flyout.Items.Add(new MenuFlyoutSeparator());
-            var close = new MenuFlyoutItem { Text = "Close this tab (Ctrl+W)" };
-            close.Click += async (_, __) => await CloseTabAsync(_activeTab);
-            flyout.Items.Add(close);
+            App.LogError(ex, "Open tab picker");
+            if (version == _pickerVersion) TabSummary.Text = "Couldn't load notes.";
         }
     }
 
-    // Ctrl+T: open the picker from the tab strip's + button.
+    private void FilterTabPicker()
+    {
+        if (_tabCandidates == null) return;
+        string q = TabSearch.Text.Trim();
+        var matches = _tabCandidates.Where(n => n.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
+            n.FolderName.Contains(q, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        TabSummary.Text = matches.Count == 0 ? (q == "" ? "No other notes to open" : "No matching notes")
+            : q.Length > 0 ? (matches.Count == 1 ? "1 result" : $"{matches.Count} results")
+            : "Pinned and recent notes first";
+        TabMatches.ItemsSource = matches;
+        if (matches.Count == 0) return;
+        TabMatches.SelectedIndex = 0;
+        TabMatches.ScrollIntoView(matches[0]);
+    }
+
+    private async void TabSearch_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape) { e.Handled = true; TabAddFlyout.Hide(); return; }
+        if (TabMatches.Items.Count == 0) return;
+        if (e.Key == Windows.System.VirtualKey.Enter && TabMatches.SelectedItem is HomePage.RecentItem note)
+        {
+            e.Handled = true;
+            await ChooseTabAsync(note);
+        }
+        else if (e.Key is Windows.System.VirtualKey.Down or Windows.System.VirtualKey.Up)
+        {
+            int offset = e.Key == Windows.System.VirtualKey.Down ? 1 : -1;
+            TabMatches.SelectedIndex = Math.Clamp(TabMatches.SelectedIndex + offset, 0, TabMatches.Items.Count - 1);
+            TabMatches.ScrollIntoView(TabMatches.SelectedItem);
+            e.Handled = true;
+        }
+    }
+
+    private async Task ChooseTabAsync(HomePage.RecentItem note)
+    {
+        TabAddFlyout.Hide();
+        await OpenInNewTabAsync(note.Path);
+    }
+
     private void ShowNewTabPicker()
     {
-        TabAddBtn.Flyout?.ShowAt(TabAddBtn);
+        ExitFocusMode();
+        TabAddFlyout.ShowAt(TabAddBtn);
     }
 
     // Shows the tab holding `path` (another window asked, e.g. for a file
@@ -477,9 +521,14 @@ public sealed partial class EditorPage
     private void OnTabDragStarting(TabView sender, TabViewTabDragStartingEventArgs args)
     {
         if (args.Tab.Tag is not OpenTab tab) { args.Cancel = true; return; }
+        StartTabDrag(tab, args.Data);
+    }
+
+    private void StartTabDrag(OpenTab tab, Windows.ApplicationModel.DataTransfer.DataPackage data)
+    {
         s_drag = (this, tab);
-        args.Data.Properties["YuNotesTab"] = tab.Path;
-        args.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Move;
+        data.Properties["YuNotesTab"] = tab.Path;
+        data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Move;
     }
 
     // Dropped somewhere that isn't a tab strip: the tab gets its own window,
@@ -507,7 +556,8 @@ public sealed partial class EditorPage
         s_drag = null;
         // Insert before the first tab whose middle is right of the drop point.
         int index = _tabs.Count;
-        for (int i = 0; i < TabStrip.TabItems.Count; i++)
+        int count = ReferenceEquals(sender, TopBarTitleBtn) ? 0 : TabStrip.TabItems.Count;
+        for (int i = 0; i < count; i++)
         {
             if (TabStrip.ContainerFromIndex(i) is TabViewItem item
                 && e.GetPosition(item).X < item.ActualWidth / 2)

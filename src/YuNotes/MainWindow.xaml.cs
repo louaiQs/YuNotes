@@ -217,7 +217,7 @@ public sealed partial class MainWindow : Window
     private void OpenInThisWindow(string path)
     {
         if (RootFrame.Content is EditorPage editor) _ = editor.OpenInNewTabAsync(path);
-        else NavigateTo<EditorPage>(new EditorTabRequest(path), new SuppressNavigationTransitionInfo());
+        else NavigateTo<EditorPage>(path, new SuppressNavigationTransitionInfo());
         BringToFront();
     }
 
@@ -256,7 +256,7 @@ public sealed partial class MainWindow : Window
     internal void ShowTab(string path)
     {
         if (RootFrame.Content is EditorPage editor) _ = editor.SwitchToPathAsync(path);
-        else NavigateTo<EditorPage>(new EditorTabRequest(path), new SuppressNavigationTransitionInfo());
+        else NavigateTo<EditorPage>(path, new SuppressNavigationTransitionInfo());
         BringToFront();
     }
 

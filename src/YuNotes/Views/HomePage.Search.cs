@@ -2,138 +2,163 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Windows.ApplicationModel.DataTransfer;
-using Windows.Foundation;
-using Windows.Storage.Pickers;
-using YuNotes.Models;
+using Windows.System;
+using YuNotes.Controls;
+using YuNotes.Services;
+using TextBlock = Microsoft.UI.Xaml.Controls.TextBlock;
 
 namespace YuNotes.Views;
 
 public sealed partial class HomePage
 {
-    // ── Search inside notes ───────────────────────────────────────────────────
-    // Every note's handwriting, PDF text and text boxes are indexed in the
-    // background (only notes that changed since last time). Matches show in a
-    // panel above the grid while the search box has text.
-
-    private int _contentHitCount;
+    private bool _everywhere;
+    private int _searchCursor;
+    private bool Searching => !string.IsNullOrWhiteSpace(SearchBox.Text);
+    private bool InStorage => _activeSection is NavSection.Trash or NavSection.Archive;
+    private bool CanWiden => _selectedFolderPath != null || _activeSection == NavSection.Pinned ||
+                             _activeTag != null || _activeSmartId != null;
 
     private void StartIndexing()
     {
         var s = App.Services.Settings.Current;
-        var paths = GetAllNotePaths(s.DocumentsFolder)
-            .Concat(s.RecentDocuments.Where(File.Exists))
-            .ToList();
-        _ = App.Services.Search.EnsureIndexedAsync(paths);
-        UpdateContentResults();
+        _ = App.Services.Search.EnsureIndexedAsync(GetAllNotePaths(s.DocumentsFolder)
+            .Concat(s.RecentDocuments.Where(IsLiveNotePath)).ToList());
     }
 
-    private void OnIndexUpdated() => DispatcherQueue.TryEnqueue(UpdateContentResults);
+    private void OnIndexUpdated() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (IsLoaded && Searching && !InStorage) UpdateContentResults();
+    });
+
+    private void SetSearchScope(bool all)
+    {
+        _everywhere = all;
+        _searchCursor = 0;
+        ApplyFilter();
+        LibraryScroll.ChangeView(null, 0, null, true);
+        SearchBox.Focus(FocusState.Keyboard);
+    }
 
     private void UpdateContentResults()
     {
-        var q = SearchBox.Text.Trim();
-        var index = App.Services.Search;
-        if (q.Length < 2)
+        if (!Searching) return;
+        string? path = (RecentList.ItemsSource as List<RecentItem>)?.ElementAtOrDefault(_searchCursor)?.Path;
+        ApplyFilter();
+        if (path != null && RecentList.ItemsSource is List<RecentItem> rows)
         {
-            ContentResultsPanel.Visibility = Visibility.Collapsed;
-            ContentResultsList.Children.Clear();
-            _contentHitCount = 0;
-            return;
+            int i = rows.FindIndex(x => x.Path == path);
+            if (i >= 0) HighlightResult(rows, i);
         }
+    }
 
-        var hits = index.Search(q, 40);
-        _contentHitCount = hits.Count;
+    private void ShowNoteRows(List<RecentItem> rows)
+    {
+        var selected = SelectedNotes().Select(n => n.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _rangeSelecting = true;
+        try
+        {
+            _selectAnchor = -1;
+            RecentList.ItemsSource = rows;
+            if (selected.Count > 0)
+                foreach (var item in rows.Where(n => selected.Contains(n.Path)))
+                    RecentList.SelectedItems.Add(item);
+        }
+        finally { _rangeSelecting = false; }
+    }
+
+    private List<RecentItem> SearchNotes(string q)
+    {
+        bool all = _everywhere && CanWiden;
+        ScopeHere.Visibility = CanWiden || InStorage ? Visibility.Visible : Visibility.Collapsed;
+        ScopeAll.Visibility = InStorage ? Visibility.Collapsed : Visibility.Visible;
+        ScopeLabel.Text = _selectedFolderPath != null ? Path.GetFileName(_selectedFolderPath) : SectionTitle.Text;
+        ToolTipService.SetToolTip(ScopeHere, _selectedFolderPath ?? ScopeLabel.Text);
+        MarkNavigation(ScopeHere, !all);
+        MarkNavigation(ScopeAll, all || !CanWiden);
+
+        var scope = _allItems;
+        if (all || _selectedFolderPath != null)
+        {
+            _allLiveItems ??= BuildAllNoteItems();
+            scope = all ? _allLiveItems : _allLiveItems.Where(n => LibrarySearch.InFolder(n.Path, _selectedFolderPath!)).ToList();
+        }
+        var index = App.Services.Search;
+        string? tag = q.StartsWith('#') ? NoteTags.Normalize(q) : null;
+        bool readPages = !InStorage && tag == null && q.Length >= 2;
+        var hits = readPages ? index.Search(q, int.MaxValue, scope.Select(n => n.Path).ToHashSet(StringComparer.OrdinalIgnoreCase))
+                             : new List<NoteSearchHit>();
         var terms = q.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        ContentResultsList.Children.Clear();
-        foreach (var h in hits) ContentResultsList.Children.Add(BuildResultRow(h, terms, q));
+        bool Matches(RecentItem n) => tag != null
+            ? n.Tags.Any(t => t.StartsWith(tag, StringComparison.OrdinalIgnoreCase))
+            : n.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
+              n.FolderName.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
+              n.Tags.Any(t => t.Contains(q, StringComparison.CurrentCultureIgnoreCase));
 
-        bool busy = index.Pending > 0;
-        IndexingRing.IsActive = busy;
-        IndexingRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        ContentResultsStatus.Text =
-            busy ? $"Reading handwriting… {index.Pending} note{(index.Pending == 1 ? "" : "s")} left"
-            : !index.HandwritingAvailable ? "Handwriting search needs a handwriting language in Windows settings"
-            : hits.Count == 0 ? "No matches inside notes"
-            : $"{hits.Count} match{(hits.Count == 1 ? "" : "es")}";
-        ContentResultsList.Visibility = hits.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ContentResultsPanel.Visibility = Visibility.Visible;
-        UpdateEmptyHintForSearch();
+        var rows = new List<RecentItem>();
+        foreach (var (note, page) in LibrarySearch.Merge(scope, n => n.Path, Matches, hits))
+        {
+            note.MatchPage = page?.PageIndex;
+            note.SearchDetail = note.FolderDisplay + "  ·  " + (page == null ? note.PageCount : $"Page {page.PageIndex + 1}");
+            var snippet = new TextBlock { FontSize = 13, Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush"),
+                                          TextTrimming = TextTrimming.CharacterEllipsis };
+            AddHighlighted(snippet, page?.Snippet ?? (note.Tags.Count == 0 ? note.Subtitle : note.TagsText), terms);
+            note.SearchSnippet = snippet;
+            note.SearchBackground = null;
+            rows.Add(note);
+        }
+        HighlightResult(rows, _searchCursor);
+        ContentResultsStatus.Text = rows.Count == 1 ? "1 note" : $"{rows.Count} notes";
+        IndexingRing.IsActive = readPages && index.Pending > 0;
+        IndexingRing.Visibility = IndexingRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
+        SearchNotice.Text = IndexingRing.IsActive ? $"Reading handwriting · {index.Pending} left"
+            : readPages && !index.HandwritingAvailable ? "Handwriting search needs a handwriting language in Windows settings." : "";
+        SearchNotice.Visibility = SearchNotice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return rows;
     }
 
-    private FrameworkElement BuildResultRow(Services.NoteSearchHit hit, string[] terms, string query)
+    private void HighlightResult(List<RecentItem> rows, int next)
     {
-        var res = Application.Current.Resources;
-        var muted = (Brush)res["AppTextSecondaryBrush"];
-        var (glyph, sourceName) = hit.Match.Source switch
-        {
-            Services.TextSource.Handwriting => ("", "handwriting"),
-            Services.TextSource.Pdf => ("", "the PDF's text"),
-            _ => ("", "a text box"),
-        };
-
-        var head = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        head.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = hit.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        var folder = GetFolderLabel(hit.Path);
-        head.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run
-        {
-            Text = $"   Page {hit.Match.PageIndex + 1}" + (folder.Length > 0 ? $" · {folder}" : ""),
-            Foreground = muted, FontSize = 12,
-        });
-
-        var snippet = new TextBlock { FontSize = 12, Foreground = muted, TextTrimming = TextTrimming.CharacterEllipsis };
-        AddHighlighted(snippet, hit.Match.Snippet, terms);
-
-        var grid = new Grid { ColumnSpacing = 12 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = new FontIcon
-        {
-            Glyph = glyph, FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
-            FontFamily = (FontFamily)res["MaterialIconsFamily"],
-            Foreground = (Brush)res["AppAccentBrush"],
-        };
-        var text = new StackPanel { Spacing = 1 };
-        text.Children.Add(head);
-        text.Children.Add(snippet);
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(icon);
-        grid.Children.Add(text);
-
-        var btn = new Button
-        {
-            Content = grid,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(10, 7, 10, 7),
-            CornerRadius = new CornerRadius(8),
-        };
-        ToolTipService.SetToolTip(btn, $"Found in {sourceName}. Opens the note at this page.");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn,
-            $"{hit.Title}, page {hit.Match.PageIndex + 1}: {hit.Match.Snippet}");
-        btn.Click += (_, __) =>
-        {
-            TouchRecent(hit.Path);
-            MainWindow.Navigate<EditorPage>(this, new EditorOpenRequest(hit.Path, hit.Match.PageIndex, query),
-                                            new DrillInNavigationTransitionInfo());
-        };
-        return btn;
+        if (rows.Count == 0) return;
+        if (_searchCursor < rows.Count) rows[_searchCursor].SearchBackground = null;
+        _searchCursor = Math.Clamp(next, 0, rows.Count - 1);
+        if (!_selectMode && !InStorage)
+            rows[_searchCursor].SearchBackground = ThemeBrushes.Brush(ActualTheme, "SidebarSelectedBrush");
     }
 
-    // Bold, accent-colored runs wherever a search term appears in the snippet.
-    private static void AddHighlighted(TextBlock tb, string text, string[] terms)
+    private void SearchKey(object sender, KeyRoutedEventArgs e)
     {
-        var accent = (Brush)Application.Current.Resources["AppTextPrimaryBrush"];
+        if (!Searching || InStorage || _selectMode || RecentList.ItemsSource is not List<RecentItem> { Count: > 0 } rows) return;
+        if (e.Key == VirtualKey.Enter)
+        {
+            OpenLibraryNote(rows[_searchCursor]);
+            e.Handled = true;
+        }
+        else if (e.Key is VirtualKey.Up or VirtualKey.Down)
+        {
+            HighlightResult(rows, _searchCursor + (e.Key == VirtualKey.Down ? 1 : -1));
+            if (RecentList.ContainerFromItem(rows[_searchCursor]) is GridViewItem container)
+                container.StartBringIntoView();
+            else RecentList.ScrollIntoView(rows[_searchCursor]);
+            e.Handled = true;
+        }
+    }
+
+    private void OpenLibraryNote(RecentItem item)
+    {
+        TouchRecent(item.Path);
+        object request = Searching && item.MatchPage is int page
+            ? new EditorOpenRequest(item.Path, page, SearchBox.Text.Trim())
+            : item.Path;
+        MainWindow.Navigate<EditorPage>(this, request, new SuppressNavigationTransitionInfo());
+    }
+
+    private void AddHighlighted(TextBlock tb, string text, string[] terms)
+    {
+        var accent = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush");
         int i = 0;
         while (i < text.Length)
         {
@@ -153,14 +178,6 @@ public sealed partial class HomePage
             });
             i = best + len;
         }
-    }
-
-    private void UpdateEmptyHintForSearch()
-    {
-        if (SearchBox.Text.Trim().Length == 0) return;
-        var shown = RecentList.ItemsSource as System.Collections.ICollection;
-        EmptyHint.Visibility = (shown?.Count ?? 0) == 0 && SubfolderList.Visibility == Visibility.Collapsed && _contentHitCount == 0
-            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowUpdateNotice()

@@ -36,10 +36,8 @@ public sealed partial class EditorPage
 
     private void InitAi()
     {
-        AiBtn.Click += async (_, _) =>
-        {
-            if (Ai.Ready || await AiConnectDialog.ShowAsync(this)) FlyoutBase.ShowAttachedFlyout(AiShell);
-        };
+        AiBtn.Click += (_, _) => ShowAiMenu(AiBtn);
+        FoldedAiItem.Click += (_, _) => ShowAiMenu(ViewMenuBtn);
         AiCardsItem.Click += (_, _) => OpenCards();
         AiAskItem.Click += (_, _) => OpenAsk();
         AiSummaryItem.Click += (_, _) => OpenSummary();
@@ -68,9 +66,14 @@ public sealed partial class EditorPage
         SizeChanged += (_, e) => PlaceAiPanel(e.NewSize.Width);
     }
 
+    private async void ShowAiMenu(FrameworkElement anchor)
+    {
+        if (Ai.Enabled && (Ai.Ready || await AiConnectDialog.ShowAsync(this)))
+            AiMenu.ShowAt(anchor);
+    }
+
     private void UpdateAiButtons()
     {
-        AiShell.Visibility = Ai.Enabled ? Visibility.Visible : Visibility.Collapsed;
         var ready = Ai.Ready ? Visibility.Visible : Visibility.Collapsed;
         SelAiActions.Visibility = ready;
         AreaExplainBtn.Visibility = ready;

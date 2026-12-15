@@ -120,6 +120,9 @@ public sealed partial class EditorPage
         var res = Application.Current.Resources;
         var font = (FontFamily)res["MaterialIconsFamily"];
         FontIcon Ico(string glyph) => new() { Glyph = glyph, FontFamily = font };
+        IconElement ShapeIco() => _shapeKind == ShapeKind.Axes
+            ? new PathIcon { Data = CreateAxesGeometry() }
+            : Ico(ShapeIcon.Glyph);
         var menu = new MenuFlyout { ShouldConstrainToRootBounds = true };
         if (!string.IsNullOrWhiteSpace(g.Name))
             menu.Items.Add(new MenuFlyoutItem { Text = g.Name, IsEnabled = false });
@@ -128,16 +131,16 @@ public sealed partial class EditorPage
         var order = s.ToolbarDrawingOrder.Concat(new[] { "Hand", "Pen", "Highlighter", "Eraser", "Text", "Image", "Shape", "Select", "Laser", "Tape" })
             .Distinct().Where(k => g.Tools.Contains(k) && !s.HiddenToolbarTools.Contains(k));
 
-        MenuFlyoutItem Item(string text, string glyph, Action act, bool current = false)
+        MenuFlyoutItem Item(string text, IconElement icon, Action act, bool current = false)
         {
-            var it = new MenuFlyoutItem { Text = text, Icon = Ico(glyph) };
+            var it = new MenuFlyoutItem { Text = text, Icon = icon };
             if (current) it.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             it.Click += (_, __) => act();
             return it;
         }
-        MenuFlyoutSubItem Sub(string text, string glyph, bool current, params MenuFlyoutItemBase[] items)
+        MenuFlyoutSubItem Sub(string text, IconElement icon, bool current, params MenuFlyoutItemBase[] items)
         {
-            var sub = new MenuFlyoutSubItem { Text = text, Icon = Ico(glyph) };
+            var sub = new MenuFlyoutSubItem { Text = text, Icon = icon };
             if (current) sub.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             foreach (var i in items) sub.Items.Add(i);
             return sub;
@@ -155,34 +158,34 @@ public sealed partial class EditorPage
             switch (key)
             {
                 case "Hand":
-                    menu.Items.Add(Item("Hand (pan)", "", () => SelectTool(ToolKind.Pan), _selected == ToolKind.Pan));
+                    menu.Items.Add(Item("Hand (pan)", Ico(""), () => SelectTool(ToolKind.Pan), _selected == ToolKind.Pan));
                     break;
                 case "Pen":
-                    menu.Items.Add(Sub("Pen", PenIcon.Glyph, _selected == ToolKind.Pen,
-                        Item("Use pen", PenIcon.Glyph, () => SelectTool(ToolKind.Pen)),
+                    menu.Items.Add(Sub("Pen", Ico(PenIcon.Glyph), _selected == ToolKind.Pen,
+                        Item("Use pen", Ico(PenIcon.Glyph), () => SelectTool(ToolKind.Pen)),
                         new MenuFlyoutSeparator(),
                         Opt("Even width", !_penPressureMode, () => { _penPressureMode = false; _pen.UsePressure = false; SyncPenMenu(); SaveToolModes(); SelectTool(ToolKind.Pen); }),
                         Opt("Pressure", _penPressureMode, () => { _penPressureMode = true; _pen.UsePressure = true; SyncPenMenu(); SaveToolModes(); SelectTool(ToolKind.Pen); })));
                     break;
                 case "Highlighter":
-                    menu.Items.Add(Item("Highlighter", "", () => SelectTool(ToolKind.Highlighter), _selected == ToolKind.Highlighter));
+                    menu.Items.Add(Item("Highlighter", Ico(""), () => SelectTool(ToolKind.Highlighter), _selected == ToolKind.Highlighter));
                     break;
                 case "Eraser":
-                    menu.Items.Add(Sub("Eraser", EraserIcon.Glyph, _selected == ToolKind.Eraser,
-                        Item("Use eraser", EraserIcon.Glyph, () => SelectTool(ToolKind.Eraser)),
+                    menu.Items.Add(Sub("Eraser", Ico(EraserIcon.Glyph), _selected == ToolKind.Eraser,
+                        Item("Use eraser", Ico(EraserIcon.Glyph), () => SelectTool(ToolKind.Eraser)),
                         new MenuFlyoutSeparator(),
                         Opt("Whole strokes", !_eraserPixelMode, () => { _eraserPixelMode = false; SyncEraserMenu(); Canvas.Context.EraserPixelMode = false; SaveToolModes(); SelectTool(ToolKind.Eraser); }),
                         Opt("Only what you touch", _eraserPixelMode, () => { _eraserPixelMode = true; SyncEraserMenu(); Canvas.Context.EraserPixelMode = true; SaveToolModes(); SelectTool(ToolKind.Eraser); })));
                     break;
                 case "Text":
-                    menu.Items.Add(Item("Text", "", () => SelectTool(ToolKind.Text), _selected == ToolKind.Text));
+                    menu.Items.Add(Item("Text", Ico(""), () => SelectTool(ToolKind.Text), _selected == ToolKind.Text));
                     break;
                 case "Image":
-                    menu.Items.Add(Item("Image", "", async () => { SelectTool(ToolKind.Image); await PickImageAsync(); }, _selected == ToolKind.Image));
+                    menu.Items.Add(Item("Image", Ico(""), async () => { SelectTool(ToolKind.Image); await PickImageAsync(); }, _selected == ToolKind.Image));
                     break;
                 case "Shape":
-                    menu.Items.Add(Sub("Shape", ShapeIcon.Glyph, _selected == ToolKind.Shape,
-                        Item("Use shapes", ShapeIcon.Glyph, () => SelectTool(ToolKind.Shape)),
+                    menu.Items.Add(Sub("Shape", ShapeIco(), _selected == ToolKind.Shape,
+                        Item("Use shapes", ShapeIco(), () => SelectTool(ToolKind.Shape)),
                         new MenuFlyoutSeparator(),
                         Opt("Rectangle", _shapeKind == ShapeKind.Rectangle, () => Shape(ShapeKind.Rectangle)),
                         Opt("Ellipse", _shapeKind == ShapeKind.Ellipse, () => Shape(ShapeKind.Ellipse)),
@@ -193,28 +196,28 @@ public sealed partial class EditorPage
                         Opt("Grid", _shapeKind == ShapeKind.Grid, () => Shape(ShapeKind.Grid))));
                     break;
                 case "Select":
-                    menu.Items.Add(Sub("Select", SelectIcon.Glyph, _selected is ToolKind.Lasso or ToolKind.RectSelect,
-                        Item("Use select", SelectIcon.Glyph, () => SelectTool(_selectMode)),
+                    menu.Items.Add(Sub("Select", Ico(SelectIcon.Glyph), _selected is ToolKind.Lasso or ToolKind.RectSelect,
+                        Item("Use select", Ico(SelectIcon.Glyph), () => SelectTool(_selectMode)),
                         new MenuFlyoutSeparator(),
                         Opt("Lasso", _selectMode == ToolKind.Lasso, () => { _selectMode = ToolKind.Lasso; SyncSelectMenu(); SaveToolModes(); SelectTool(_selectMode); }),
                         Opt("Rectangle", _selectMode == ToolKind.RectSelect, () => { _selectMode = ToolKind.RectSelect; SyncSelectMenu(); SaveToolModes(); SelectTool(_selectMode); })));
                     break;
                 case "Laser":
-                    menu.Items.Add(Sub("Laser pointer", "", _selected == ToolKind.Laser,
-                        Item("Use laser", "", () => SelectTool(ToolKind.Laser)),
+                    menu.Items.Add(Sub("Laser pointer", Ico("\uF747"), _selected == ToolKind.Laser,
+                        Item("Use laser", Ico("\uF747"), () => SelectTool(ToolKind.Laser)),
                         new MenuFlyoutSeparator(),
                         Opt("Dot", Canvas.Context.LaserMode == LaserMode.Dot, () => SetLaserMode(LaserMode.Dot)),
                         Opt("Trail", Canvas.Context.LaserMode == LaserMode.Trail, () => SetLaserMode(LaserMode.Trail))));
                     break;
                 case "Tape":
-                    menu.Items.Add(Sub("Tape", "", _selected == ToolKind.Tape,
-                        Item("Use tape", "", () => SelectTool(ToolKind.Tape)),
+                    menu.Items.Add(Sub("Tape", Ico(""), _selected == ToolKind.Tape,
+                        Item("Use tape", Ico(""), () => SelectTool(ToolKind.Tape)),
                         new MenuFlyoutSeparator(),
-                        Item("Cover all tape", "", () => Canvas.SetAllTapeRevealed(false)),
-                        Item("Reveal all tape", "", () => Canvas.SetAllTapeRevealed(true)),
+                        Item("Cover all tape", Ico(""), () => Canvas.SetAllTapeRevealed(false)),
+                        Item("Reveal all tape", Ico(""), () => Canvas.SetAllTapeRevealed(true)),
                         new MenuFlyoutSeparator(),
-                        Item("Quiz me (F6)", "", () => StartQuiz()),
-                        Item("Flashcards", "", () => _ = ShowFlashcardsAsync(null))));
+                        Item("Quiz me (F6)", Ico(""), () => StartQuiz()),
+                        Item("Flashcards", Ico(""), () => _ = ShowFlashcardsAsync(null))));
                     break;
             }
         }

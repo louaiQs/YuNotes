@@ -27,22 +27,26 @@ internal sealed class TemplateSizePicker
 
     private readonly StackPanel _root = new() { Spacing = 6 };
     private readonly Slider _slider;
+    private readonly TextBlock _label = new() { FontSize = 13 };
     private readonly TextBlock _valueText;
+    private readonly bool _compact;
+    public event Action? SpacingChanged;
     private readonly Border _previewHost = new();
     private TemplateKind _kind;
 
     public UIElement View => _root;
     public double Spacing => _slider.Value;
 
-    public TemplateSizePicker(TemplateKind kind, double spacing)
+    public TemplateSizePicker(TemplateKind kind, double spacing, bool compact = false)
     {
+        _compact = compact;
         _kind = kind;
         var secondary = (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
 
         var header = new Grid();
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new TextBlock { Text = "Size", FontSize = 13 });
+        header.Children.Add(_label);
         _valueText = new TextBlock { FontSize = 13, Foreground = secondary };
         Grid.SetColumn(_valueText, 1);
         header.Children.Add(_valueText);
@@ -59,13 +63,14 @@ internal sealed class TemplateSizePicker
 
         _root.Children.Add(header);
         _root.Children.Add(_slider);
-        _root.Children.Add(_previewHost);
+        if (!compact) _root.Children.Add(_previewHost);
         Refresh();
     }
 
-    public void SetKind(TemplateKind kind)
+    public void SetKind(TemplateKind kind, double? spacing = null)
     {
         _kind = kind;
+        if (spacing is double value) _slider.Value = Math.Clamp(value, MinSpacing, MaxSpacing);
         Refresh();
     }
 
@@ -73,6 +78,13 @@ internal sealed class TemplateSizePicker
     {
         _root.Visibility = _kind == TemplateKind.Blank ? Visibility.Collapsed : Visibility.Visible;
         _valueText.Text = $"{Spacing * MmPerUnit:0.0} mm";
-        _previewHost.Child = EditorPage.BuildTemplatePreview(_kind, PreviewW, PreviewH, Spacing * PreviewZoom);
+        _label.Text = _kind switch
+        {
+            TemplateKind.Grid => "Grid size",
+            TemplateKind.Dots => "Dot spacing",
+            _ => "Line spacing"
+        };
+        if (!_compact) _previewHost.Child = EditorPage.BuildTemplatePreview(_kind, PreviewW, PreviewH, Spacing * PreviewZoom);
+        SpacingChanged?.Invoke();
     }
 }

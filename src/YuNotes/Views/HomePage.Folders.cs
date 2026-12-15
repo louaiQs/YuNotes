@@ -273,21 +273,47 @@ public sealed partial class HomePage
         if (sender is not Grid g || g.FindName("RowActions") is not StackPanel actions) return;
         actions.Opacity = hover ? 1 : 0;
         actions.IsHitTestVisible = hover;
-        if (g.FindName("RowName") is TextBlock name) Grid.SetColumnSpan(name, hover ? 1 : 2);
+        if (g.FindName("FolderCount") is TextBlock count) count.Opacity = hover ? 0 : 1;
+        if (g.FindName("RowName") is TextBlock name)
+        {
+            Grid.SetColumnSpan(name, hover ? 1 : 2);
+            name.Margin = new Thickness(9, 0, hover ? 4 : 32, 0);
+        }
     }
 
     // ── Drag-drop from notes grid onto folder tree ────────────────────────────
 
     private void RecentList_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
+        e.Data.Properties["YuNotes.Move"] = true;
         var paths = e.Items.OfType<RecentItem>().Select(r => r.Path);
         e.Data.SetText(string.Join("\n", paths));
         e.Data.RequestedOperation = DataPackageOperation.Move;
     }
 
+    private static bool IsNoteDrag(DragEventArgs e) =>
+        e.DataView.Properties.ContainsKey("YuNotes.Move") && e.DataView.Contains(StandardDataFormats.Text);
+
+    private FrameworkElement? _dropFeedback;
+    private void HighlightDrop(FrameworkElement? target)
+    {
+        if (target == _dropFeedback) return;
+        if (_dropFeedback is Button previous) previous.ClearValue(Control.BorderBrushProperty);
+        else if (_dropFeedback != null) _dropFeedback.Opacity = 0;
+        _dropFeedback = target;
+        if (target is Button card) card.BorderBrush = Controls.ThemeBrushes.Brush(ActualTheme, "AppAccentBrush");
+        else if (target != null) target.Opacity = 1;
+    }
+
+    private void DropTarget_Leave(object sender, DragEventArgs e)
+    {
+        HighlightDrop(null);
+        _dragTargetPath = null;
+    }
+
     private void FolderTree_DragOver(object sender, DragEventArgs e)
     {
-        if (!e.DataView.Contains(StandardDataFormats.Text))
+        if (!IsNoteDrag(e))
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
@@ -303,6 +329,7 @@ public sealed partial class HomePage
         }
         else
         {
+            HighlightDrop(null);
             _dragTargetPath     = null;
             e.AcceptedOperation = DataPackageOperation.None;
         }
@@ -311,6 +338,7 @@ public sealed partial class HomePage
 
     private async void FolderTree_Drop(object sender, DragEventArgs e)
     {
+        HighlightDrop(null);
         var targetPath = _dragTargetPath;
         _dragTargetPath = null;
         if (targetPath is not null) await MoveDroppedNotesAsync(e, targetPath);
@@ -319,25 +347,36 @@ public sealed partial class HomePage
     // ── The folders inside the open one, in the main view ─────────────────────
 
     // Returns how many are shown. The search box narrows them by name.
-    private int ShowSubfolders()
+    private int ShowSubfolders(bool dashboard)
     {
-        var open = _activeSection == NavSection.Folders ? _selectedFolderPath : null;
+        bool librarySearch = Searching && (_everywhere || _activeSection == NavSection.Home ||
+            (_activeSection == NavSection.AllNotes && !CanWiden));
+        var open = dashboard || librarySearch ? App.Services.Settings.Current.DocumentsFolder
+            : _activeSection == NavSection.Folders ? _selectedFolderPath : null;
         var q = SearchBox.Text.Trim();
         var infos = App.Services.Settings.Current.Folders;
         var items = new List<FolderTreeItem>();
         if (open is not null && Directory.Exists(open))
-            foreach (var dir in Directory.GetDirectories(open)
-                                         .Where(d => !IsSystemFolder(d))
+            foreach (var dir in (Searching
+                ? infos.Select(f => f.Path).Where(p => Services.LibrarySearch.InFolder(p, open) && Directory.Exists(p))
+                : Directory.GetDirectories(open).Where(d => !IsSystemFolder(d)))
                                          .Where(d => Path.GetFileName(d).Contains(q, StringComparison.CurrentCultureIgnoreCase))
                                          .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
             {
                 var info = infos.FirstOrDefault(f => string.Equals(f.Path, dir, StringComparison.OrdinalIgnoreCase));
                 items.Add(new FolderTreeItem
                 {
-                    Name = Path.GetFileName(dir), Path = dir,
+                    Name = Path.GetFileName(dir), Path = dir, Count = _folderCounts.GetValueOrDefault(dir),
                     ColorBrush = new SolidColorBrush(FolderColors.Parse(info?.Color)),
                 });
             }
+        bool inFolder = _selectedFolderPath != null && !Searching;
+        FolderHeading.Text = inFolder ? Path.GetFileName(_selectedFolderPath) : "Folders";
+        FolderHeading.FontSize = inFolder ? 28 : 21;
+        FoldersPanel.Visibility = inFolder || items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AddFolderBtn.Visibility = Searching ? Visibility.Collapsed : Visibility.Visible;
+        ShowTrail();
+        if (_selectedFolderPath != null) SectionTitle.Text = Searching ? "Search results" : "Notes";
         SubfolderList.ItemsSource = items;
         SubfolderList.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         return items.Count;
@@ -361,8 +400,9 @@ public sealed partial class HomePage
 
     private void Subfolder_DragOver(object sender, DragEventArgs e)
     {
-        bool fits = SubfolderOf(sender) is not null && e.DataView.Contains(StandardDataFormats.Text);
+        bool fits = SubfolderOf(sender) is not null && IsNoteDrag(e);
         e.AcceptedOperation = fits ? DataPackageOperation.Move : DataPackageOperation.None;
+        HighlightDrop(fits ? sender as Button : null);
         if (fits)
         {
             e.DragUIOverride.Caption          = $"Move to \"{SubfolderOf(sender)!.Name}\"";
@@ -374,43 +414,21 @@ public sealed partial class HomePage
 
     private async void Subfolder_Drop(object sender, DragEventArgs e)
     {
+        HighlightDrop(null);
         if (SubfolderOf(sender) is { } item) await MoveDroppedNotesAsync(e, item.Path);
     }
 
     private async Task MoveDroppedNotesAsync(DragEventArgs e, string targetPath)
     {
-        if (!e.DataView.Contains(StandardDataFormats.Text)) return;
+        if (!IsNoteDrag(e)) return;
 
-        var text  = await e.DataView.GetTextAsync();
-        var paths = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var recent = App.Services.Settings.Current.RecentDocuments;
-        var errors = new List<string>();
-        foreach (var src in paths)
-        {
-            if (string.Equals(Path.GetDirectoryName(src), targetPath, StringComparison.OrdinalIgnoreCase))
-                continue;   // already in target
-            try
-            {
-                var dest = Path.Combine(targetPath, Path.GetFileName(src));
-                if (File.Exists(dest) && !string.Equals(src, dest, StringComparison.OrdinalIgnoreCase))
-                    dest = Path.Combine(targetPath,
-                        Path.GetFileNameWithoutExtension(src) +
-                        $"_{DateTime.Now:yyyyMMddHHmmss}" +
-                        Path.GetExtension(src));
-                File.Move(src, dest);
-                Services.NoteTags.MovePath(src, dest);
-                recent.Remove(src);
-                if (!recent.Contains(dest)) recent.Insert(0, dest);
-            }
-            catch (Exception ex) { errors.Add($"{Path.GetFileName(src)}: {ex.Message}"); }
-        }
-        App.Services.Settings.Save();
-        Refresh();
-        if (errors.Count > 0)
-            await ShowDialogAsync("Some files couldn't be moved", string.Join("\n", errors));
+        string text;
+        try { text = await e.DataView.GetTextAsync(); }
+        catch (Exception ex) { await ShowDialogAsync("Could not move notes", ex.Message); return; }
+        var local = (_allLiveItems ?? _allItems).Concat(_allItems).Select(n => n.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await MoveNotesToAsync(text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(local.Contains), targetPath);
     }
 
-    // Returns the FolderTreeItem under the given TreeView-local point, or null.
     private FolderTreeItem? HitTestFolderTree(Point localPoint)
     {
         try
@@ -425,7 +443,11 @@ public sealed partial class HomePage
                     if (d is TreeViewItem tvi &&
                         tvi.DataContext is TreeViewNode node &&
                         node.Content is FolderTreeItem item)
+                    {
+                        if (VisualTreeHelper.GetChildrenCount(tvi) > 0 && VisualTreeHelper.GetChild(tvi, 0) is FrameworkElement row)
+                            HighlightDrop(row.FindName("DropFeedback") as FrameworkElement);
                         return item;
+                    }
                     d = VisualTreeHelper.GetParent(d);
                 }
             }
@@ -496,13 +518,19 @@ public sealed partial class HomePage
                                    string.Join("_", newName.Split(Path.GetInvalidFileNameChars())));
         try
         {
+            foreach (var path in GetAllNotePaths(folderPath)) RequireAvailable(path);
             Directory.Move(folderPath, newPath);
+            RebasePages(folderPath, newPath);
             Services.NoteTags.MoveFolder(folderPath, newPath);
 
             // Update FolderInfo registry
             var info = App.Services.Settings.Current.Folders
                 .FirstOrDefault(f => string.Equals(f.Path, folderPath, StringComparison.OrdinalIgnoreCase));
             if (info is not null) { info.Name = newName; info.Path = newPath; }
+
+            foreach (var child in App.Services.Settings.Current.Folders.Where(f =>
+                         Services.LibrarySearch.InFolder(f.Path, folderPath)))
+                child.Path = Services.NoteTransfer.Mirrored(child.Path, folderPath, newPath);
 
             // Also patch RecentDocuments paths (they store full file paths)
             var recent = App.Services.Settings.Current.RecentDocuments;
@@ -518,8 +546,9 @@ public sealed partial class HomePage
                 _selectedFolderPath = newPath;
                 SectionTitle.Text   = newName;
             }
-            LoadFolderTree();
-            Refresh();
+            else if (_selectedFolderPath != null && Services.LibrarySearch.InFolder(_selectedFolderPath, folderPath))
+                _selectedFolderPath = Services.NoteTransfer.Mirrored(_selectedFolderPath, folderPath, newPath);
+            RefreshAfterTransfer();
         }
         catch (Exception ex) { await ShowDialogAsync("Could not rename folder", ex.Message); }
     }
@@ -543,77 +572,9 @@ public sealed partial class HomePage
         };
         if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
 
-        try
-        {
-            // Move each note in the folder to trash first, then delete the empty directory.
-            Directory.CreateDirectory(TrashFolder);
-            var recent = App.Services.Settings.Current.RecentDocuments;
-            foreach (var notePath in GetAllNotePaths(folderPath).ToList())
-            {
-                var dest = UniqueTrashPath(notePath);
-                File.Move(notePath, dest);
-                Services.NoteTags.MovePath(notePath, dest);
-                recent.Remove(notePath);
-            }
-
-            // Remove the folder from disk. The tree is rebuilt by scanning the filesystem, so
-            // the directory MUST actually leave the documents root or it reappears on refresh.
-            RemoveFolderTree(folderPath);
-
-            // Clean up registry
-            App.Services.Settings.Current.Folders.RemoveAll(f =>
-                f.Path.StartsWith(folderPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(f.Path, folderPath, StringComparison.OrdinalIgnoreCase));
-
-            App.Services.Settings.Save();
-
-            if (string.Equals(_selectedFolderPath, folderPath, StringComparison.OrdinalIgnoreCase) ||
-                _selectedFolderPath?.StartsWith(folderPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true)
-            {
-                _selectedFolderPath = null;
-                SectionTitle.Text   = "Folders";
-            }
-            LoadFolderTree();
-            Refresh();
-        }
-        catch (Exception ex) { await ShowDialogAsync("Could not delete folder", ex.Message); }
+        await StoreFolderAsync(folderPath, TrashFolder, "Moved to Trash");
     }
 
-    /// <summary>
-    /// Removes a folder directory from the documents root. Because the folder tree is rebuilt
-    /// by scanning the filesystem, the directory must genuinely leave the root. Tries a normal
-    /// recursive delete (first clearing the read-only attributes that OneDrive-synced files
-    /// often carry, which otherwise make Directory.Delete throw); if that still fails, moves the
-    /// directory into the hidden "_trash" folder (excluded from the tree) as a guaranteed fallback.
-    /// </summary>
-    private void RemoveFolderTree(string folderPath)
-    {
-        if (!Directory.Exists(folderPath)) return;
-        try
-        {
-            foreach (var f in Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories))
-            {
-                try { File.SetAttributes(f, FileAttributes.Normal); } catch { }
-            }
-            Directory.Delete(folderPath, recursive: true);
-        }
-        catch
-        {
-            try
-            {
-                Directory.CreateDirectory(TrashFolder);
-                var dest = Path.Combine(TrashFolder, "_folder_" + Path.GetFileName(folderPath));
-                if (Directory.Exists(dest)) dest += "_" + DateTime.Now.ToString("yyyyMMddHHmmss");
-                Directory.Move(folderPath, dest);
-            }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Folder cleanup failed: {ex.Message}"); }
-        }
-    }
-
-    // ── Move to folder ────────────────────────────────────────────────────────
-
-    // `notes`: what to move; the ticked notes when left out. The same goes for
-    // the other actions the right-click menu shares with the select bar.
     private async Task MoveToFolderAsync(List<RecentItem>? notes = null)
     {
         var picked = notes ?? SelectedNotes();
@@ -626,29 +587,6 @@ public sealed partial class HomePage
             $"Move {picked.Count} {noun} to folder", current, includeRoot: true);
         if (targetFolder is null) return;
 
-        var errors = new List<string>();
-        var recent = App.Services.Settings.Current.RecentDocuments;
-        foreach (var item in picked)
-        {
-            try
-            {
-                if (string.Equals(Path.GetDirectoryName(item.Path), targetFolder.TrimEnd(Path.DirectorySeparatorChar),
-                                  StringComparison.OrdinalIgnoreCase)) continue;   // already there
-                var dest = FolderPickerDialog.FreePathIn(targetFolder, Path.GetFileName(item.Path));
-                File.Move(item.Path, dest);
-                Services.NoteTags.MovePath(item.Path, dest);
-                recent.Remove(item.Path);
-                if (!recent.Contains(dest)) recent.Insert(0, dest);
-                if (App.Services.Settings.Current.LastPageByDocument.Remove(item.Path, out var lastPage))
-                    App.Services.Settings.Current.LastPageByDocument[dest] = lastPage;
-            }
-            catch (Exception ex) { errors.Add($"{item.Title}: {ex.Message}"); }
-        }
-        App.Services.Settings.Save();
-        SetSelectMode(false);
-        Refresh();
-
-        if (errors.Count > 0)
-            await ShowDialogAsync("Some files couldn't be moved", string.Join("\n", errors));
+        await MoveNotesToAsync(picked.Select(i => i.Path), targetFolder);
     }
 }

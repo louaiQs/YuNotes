@@ -80,7 +80,7 @@ public sealed partial class SettingsPage : Page
     private static readonly (string Key, string Label, string Glyph)[] DrawingToolDefs =
     {
         ("Hand",        "Hand (pan)",    ""),
-        ("Pen",         "Pen",           ""),
+        ("Pen",         "Pen",           "\uF604"),
         ("Highlighter", "Highlighter",   ""),
         ("Eraser",      "Eraser",        ""),
         ("Text",        "Text",          ""),
@@ -88,7 +88,7 @@ public sealed partial class SettingsPage : Page
         ("Shape",       "Shape",         ""),
         ("Select",      "Select",        ""),
         ("Tape",        "Tape (hide and reveal)", "\uf1fc"),
-        ("Laser",       "Laser pointer", ""),
+        ("Laser",       "Laser pointer", "\uF747"),
     };
 
     private static readonly (string Key, string Label, string Glyph)[] ActionToolDefs =
@@ -120,7 +120,7 @@ public sealed partial class SettingsPage : Page
         ("Open a note in a new tab",  new[] { "Ctrl", "T" }),
         ("Close tab",                new[] { "Ctrl", "W" }),
         ("Next / previous tab",      new[] { "Ctrl", "Tab" }),
-        ("Open in a new tab from Home", new[] { "Ctrl", "Click" }),
+        ("Open or switch tabs from Home", new[] { "Click note" }),
         ("Zoom in",                  new[] { "Ctrl", "=" }),
         ("Zoom out",                 new[] { "Ctrl", "-" }),
         ("Zoom to 100%",             new[] { "Ctrl", "0" }),
@@ -247,6 +247,17 @@ public sealed partial class SettingsPage : Page
         AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnPagePointerEnded), handledEventsToo: true);
 
         WireChangeHandlers();
+
+        // The preview icons are built in code, so they need fresh brushes
+        // when the user switches themes without leaving Settings.
+        ActualThemeChanged += (_, _) =>
+        {
+            if (!IsLoaded) return;
+            RebuildToolGroupsUi();
+            RebuildColorSwatches(PenColorsPanel, isPen: true);
+            RebuildColorSwatches(HighlighterColorsPanel, isPen: false);
+            DrawSmoothingPreview(App.Services.Settings.Current.SmoothingLevel);
+        };
 
         Loaded += async (_, _) =>
         {

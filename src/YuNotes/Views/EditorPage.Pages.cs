@@ -16,6 +16,7 @@ using Windows.Storage.Pickers;
 using Windows.UI;
 using Colors = Microsoft.UI.Colors;
 using XamlCanvas = Microsoft.UI.Xaml.Controls.Canvas;
+using YuNotes.Controls;
 using YuNotes.Models;
 using YuNotes.Rendering;
 using YuNotes.Tools;
@@ -128,8 +129,8 @@ public sealed partial class EditorPage
             Width = 120, Height = 160,
             CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Background = (Brush)Application.Current.Resources["AppSurfaceVariantBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["AppBorderBrush"],
+            Background = ThemeBrushes.Brush(ActualTheme, "AppSurfaceVariantBrush"),
+            BorderBrush = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"),
             BorderThickness = new Thickness(1.5),
             Content = new FontIcon { Glyph = "", FontSize = 24 }
         };
@@ -151,9 +152,9 @@ public sealed partial class EditorPage
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(accentEdge ? 2.5 : 1.5),
             BorderBrush = accentEdge
-                ? (Brush)Application.Current.Resources["AppAccentBrush"]
-                : (Brush)Application.Current.Resources["AppBorderBrush"],
-            Background = (Brush)Application.Current.Resources["AppSurfaceVariantBrush"],
+                ? ThemeBrushes.Brush(ActualTheme, "AppAccentBrush")
+                : ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"),
+            Background = ThemeBrushes.Brush(ActualTheme, "AppSurfaceVariantBrush"),
         };
 
         var cardGrid = new Grid();
@@ -172,10 +173,10 @@ public sealed partial class EditorPage
         {
             cardGrid.Children.Add(new FontIcon
             {
-                Glyph = "", FontSize = 28,
+                Glyph = "\uE873", FontSize = 28,   // description
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)Application.Current.Resources["AppTextSecondaryBrush"]
+                Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush")
             });
         }
 
@@ -183,7 +184,7 @@ public sealed partial class EditorPage
         var selOverlay = new Border
         {
             CornerRadius = new CornerRadius(8),
-            Background = (Brush)Application.Current.Resources["AppAccentSoftBrush"],
+            Background = ThemeBrushes.Brush(ActualTheme, "AppAccentSoftBrush"),
             Opacity = isSelected ? 0.35 : 0,
             IsHitTestVisible = false,
             Tag = "selOverlay"
@@ -201,7 +202,7 @@ public sealed partial class EditorPage
             Margin = new Thickness(0, 4, 4, 0),
             Background = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0)),
             BorderThickness = new Thickness(0),
-            Content = new FontIcon { Glyph = "", FontSize = 11, Foreground = new SolidColorBrush(Colors.White) },
+            Content = new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(Colors.White) },
             Flyout = BuildPageMenuFlyout(index)
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(menuBtn, $"Page {index + 1} options");
@@ -240,7 +241,7 @@ public sealed partial class EditorPage
         {
             Width = 22, Height = 22,
             CornerRadius = new CornerRadius(11),
-            Background = (Brush)Application.Current.Resources["AppAccentBrush"],
+            Background = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush"),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 4, 4),
@@ -249,9 +250,9 @@ public sealed partial class EditorPage
             Tag = "selBadge",
             Child = new FontIcon
             {
-                Glyph = "",   // CheckMark (Segoe MDL2)
-                FontSize = 12,
-                Foreground = new SolidColorBrush(Colors.White)
+                Glyph = "\uE5CA",   // check
+                FontSize = 16,
+                Foreground = ThemeBrushes.Brush(ActualTheme, "OnAccentBrush")
             }
         };
         cardGrid.Children.Add(selBadge);
@@ -266,7 +267,7 @@ public sealed partial class EditorPage
                 Margin = new Thickness(4, 0, 30, 4),
                 Padding = new Thickness(6, 2, 6, 2),
                 CornerRadius = new CornerRadius(6),
-                Background = (Brush)Application.Current.Resources["AppAccentBrush"],
+                Background = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush"),
                 IsHitTestVisible = false,
                 Child = new TextBlock
                 {
@@ -285,8 +286,8 @@ public sealed partial class EditorPage
             HorizontalAlignment = HorizontalAlignment.Center,
             FontSize = 12,
             Foreground = accentEdge
-                ? (Brush)Application.Current.Resources["AppAccentBrush"]
-                : (Brush)Application.Current.Resources["AppTextSecondaryBrush"]
+                ? ThemeBrushes.Brush(ActualTheme, "AppAccentBrush")
+                : ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush")
         };
 
         var stack = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
@@ -540,9 +541,9 @@ public sealed partial class EditorPage
 
         var activePage = Canvas.ActivePage;
         int activeIdx = activePage is not null ? _doc.Pages.IndexOf(activePage) : -1;
-        var accentBrush = (Brush)Application.Current.Resources["AppAccentBrush"];
-        var borderBrush = (Brush)Application.Current.Resources["AppBorderBrush"];
-        var mutedBrush  = (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
+        var accentBrush = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush");
+        var borderBrush = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush");
+        var mutedBrush  = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush");
 
         // PageListPanel children: page cards (Buttons with int Tag), plus the add card and maybe the drop line.
         foreach (var child in PageListPanel.Children)
@@ -663,7 +664,7 @@ public sealed partial class EditorPage
             Height = 2.5,
             Margin = new Thickness(6, 0, 6, 0),
             CornerRadius = new CornerRadius(2),
-            Background = (Brush)Application.Current.Resources["AppAccentBrush"]
+            Background = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush")
         };
     }
 

@@ -72,6 +72,35 @@ public sealed class FolderTreeItem : System.ComponentModel.INotifyPropertyChange
 
     public Windows.UI.Text.FontWeight NameWeight => new() { Weight = (ushort)(_isSelected ? 600 : 400) };
     public Brush ColorBrush { get; set; } = new SolidColorBrush(Microsoft.UI.Colors.Gray);
+    public Brush FaceBrush
+    {
+        get
+        {
+            if (ColorBrush is not SolidColorBrush brush) return ColorBrush;
+            var c = brush.Color;
+            static byte Lighten(byte channel) => (byte)(channel + (255 - channel) * 0.38);
+            var top = Windows.UI.Color.FromArgb(255, Lighten(c.R), Lighten(c.G), Lighten(c.B));
+            var face = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0.12, 1) };
+            face.GradientStops.Add(new GradientStop { Color = top, Offset = 0 });
+            face.GradientStops.Add(new GradientStop { Color = c, Offset = 1 });
+            return face;
+        }
+    }
+
+    private int _count;
+    public int Count
+    {
+        get => _count;
+        set
+        {
+            if (_count == value) return;
+            _count = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CountLabel)));
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CountDescription)));
+        }
+    }
+    public string CountLabel => Count.ToString();
+    public string CountDescription => Count == 1 ? "1 note" : $"{Count} notes";
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 }
 
@@ -84,7 +113,6 @@ public sealed partial class HomePage : Page
         public string Path { get; set; } = "";
         public string FolderName { get; set; } = "";
         public DateTime ModifiedAt { get; set; }
-        public bool IsNewCard { get; set; }
 
         // Thumbnails load (and, for legacy docs, render) off-thread after the
         // list is shown, so this needs change notification to pop in late.
@@ -99,13 +127,6 @@ public sealed partial class HomePage : Page
             }
         }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-        public Microsoft.UI.Xaml.Visibility NormalCardVisibility =>
-            IsNewCard ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-        public Microsoft.UI.Xaml.Visibility NewCardVisibility =>
-            IsNewCard ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        public Microsoft.UI.Xaml.Visibility FolderLabelVisibility =>
-            string.IsNullOrEmpty(FolderName) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-
         // ── Card presentation ────────────────────────────────────────────────
         public int Pages { get; set; }
         // "Today 17:18 · 5 pages"; a single page isn't worth mentioning.
@@ -118,57 +139,52 @@ public sealed partial class HomePage : Page
         public string TitleHint { get; set; } = "";
         public string? FolderColor { get; set; }
 
-        // Pinned notes stay first and show a filled pin; others show the pin
-        // only while hovered (see Card_PointerEntered).
-        private bool _isPinned;
-        public bool IsPinned
+        public int? MatchPage { get; set; }
+        public string SearchDetail { get; set; } = "";
+        // Distinct snippets on each refresh so a recycled container never shows a previous query.
+        public TextBlock? SearchSnippet { get; set; }
+        private Brush? _searchBackground;
+        public Brush? SearchBackground
         {
-            get => _isPinned;
+            get => _searchBackground;
             set
             {
-                _isPinned = value;
-                foreach (var n in new[] { nameof(IsPinned), nameof(PinOpacity), nameof(PinBackground), nameof(PinForeground), nameof(PinTooltip) })
-                    PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
+                _searchBackground = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(SearchBackground)));
             }
         }
-        public double PinOpacity => IsPinned ? 1 : 0;
-        public Brush PinBackground => IsPinned
-            ? (Brush)Application.Current.Resources["AppAccentBrush"]
-            : (Brush)Application.Current.Resources["AppSurfaceVariantBrush"];
-        public Brush PinForeground => IsPinned
-            ? new SolidColorBrush(Microsoft.UI.Colors.White)
-            : (Brush)Application.Current.Resources["AppTextPrimaryBrush"];
-        public string PinTooltip => IsPinned ? "Unpin" : "Pin to the top";
+        public bool IsPinned { get; set; }
+        public Visibility PinVisibility => IsPinned ? Visibility.Visible : Visibility.Collapsed;
+        public string DisplayTitle => Title + TitleHint;
+        public string PageCount => Pages > 1 ? $"{Pages} pages" : "1 page";
+        public string ShortFolder => string.IsNullOrEmpty(FolderName) ? "No folder" : FolderName.Split(" / ")[^1];
+        public string Description => $"{Title}\n{FolderDisplay}  \u00b7  {DateAndPages}" +
+            (Tags.Count == 0 ? "" : "\n" + TagsText);
+        private string? _resumeDetail;
+        public string CardDetail => _resumeDetail ?? PageCount;
+
+        public void SetResumePage(int? page)
+        {
+            string? next = page is null ? null : Pages > 1
+                ? $"Page {Math.Clamp(page.Value, 1, Pages)} of {Pages}" : "Page 1";
+            if (next == _resumeDetail) return;
+            _resumeDetail = next;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CardDetail)));
+        }
+
         public IReadOnlyList<string> Tags { get; set; } = Array.Empty<string>();
         public string TagsText => string.Join("  ", Tags.Select(t => "#" + t));
         public Microsoft.UI.Xaml.Visibility TagsVisibility =>
             Tags.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        public string FolderDisplay => string.IsNullOrEmpty(FolderName) ? "No folder" : ShortFolderPath(FolderName);
-        public string FolderTooltip => string.IsNullOrEmpty(FolderName) ? "No folder" : FolderName;
+        public string FolderDisplay => string.IsNullOrEmpty(FolderName) ? "No folder" : FolderName;
 
-        // Fits a nested folder path in the small chip by dropping middle folders first,
-        // keeping the innermost one (where the note actually is) readable:
-        // "Theorotical Infk / Exams / Endterms" → "Theorotical Infk / … / Endterms" → "… / Endterms".
-        private static string ShortFolderPath(string path)
-        {
-            const int fits = 24;   // characters that fit the chip at 11px
-            if (path.Length <= fits) return path;
-            var parts = path.Split(" / ");
-            if (parts.Length < 2) return path;   // single long name: the TextBlock trims it
-            var firstLast = $"{parts[0]} / … / {parts[^1]}";
-            if (parts.Length > 2 && firstLast.Length <= fits) return firstLast;
-            return $"… / {parts[^1]}";
-        }
         public string FolderGlyph => string.IsNullOrEmpty(FolderName) ? "" : "";
-        public Brush FolderChipBrush => string.IsNullOrEmpty(FolderName)
-            ? new SolidColorBrush(Microsoft.UI.Colors.Transparent)
-            : new SolidColorBrush(FolderColors.Parse(FolderColor, 0x38));
         public Brush FolderTextBrush => string.IsNullOrEmpty(FolderName)
             ? (Brush)Application.Current.Resources["AppTextSecondaryBrush"]
             : new SolidColorBrush(FolderColors.Parse(FolderColor));
     }
 
-    private enum NavSection { AllNotes, Trash, Archive, Folders }
+    private enum NavSection { Home, AllNotes, Pinned, Trash, Archive, Folders }
 
     private enum SortOrder { Date, Name, Folder }
     private SortOrder _sortOrder = SortOrder.Date;
@@ -178,7 +194,7 @@ public sealed partial class HomePage : Page
     // Last list built by Refresh (sorted, unfiltered); the search box filters it.
     private List<RecentItem> _allItems = new();
 
-    private NavSection _activeSection = NavSection.AllNotes;
+    private NavSection _activeSection = NavSection.Home;
     private bool _selectMode;
     private bool _sidebarOpen = true;
     private string? _selectedFolderPath;
@@ -197,6 +213,8 @@ public sealed partial class HomePage : Page
     public HomePage()
     {
         InitializeComponent();
+
+        InitLibrary();
 
         // Top-bar action buttons
         NewBtn.Click    += async (_, __) => await NewNoteAsync();
@@ -219,6 +237,7 @@ public sealed partial class HomePage : Page
             new RightTappedEventHandler(FolderTree_RightTapped), handledEventsToo: true);
         FolderTree.DragOver      += FolderTree_DragOver;
         FolderTree.Drop          += FolderTree_Drop;
+        FolderTree.DragLeave     += DropTarget_Leave;
 
         // Selection mode
         SelectBtn.Click       += (_, __) => SetSelectMode(true);
@@ -232,7 +251,7 @@ public sealed partial class HomePage : Page
             // SelectedItems is only valid in a multi-select mode; reading it in None/Single
             // can throw COMException (0x8000FFFF), and this fires during mode transitions.
             int n = RecentList.SelectionMode is ListViewSelectionMode.Multiple or ListViewSelectionMode.Extended
-                ? RecentList.SelectedItems.OfType<RecentItem>().Count(r => !r.IsNewCard) : 0;
+                ? RecentList.SelectedItems.OfType<RecentItem>().Count() : 0;
             SelectionCountLabel.Text = $"{n} selected";
             DeleteBtn.IsEnabled    = n > 0;
             MoveToFolderBtn.IsEnabled = n > 0;
@@ -242,6 +261,8 @@ public sealed partial class HomePage : Page
             UnarchiveBtn.IsEnabled = n > 0;
         };
         RecentList.RightTapped += OnRecentRightTapped;
+        ContinueList.RightTapped += OnRecentRightTapped;
+        ContinueList.DragItemsStarting += RecentList_DragItemsStarting;
 
         // Drag from notes grid
         RecentList.DragItemsStarting += RecentList_DragItemsStarting;
@@ -264,7 +285,18 @@ public sealed partial class HomePage : Page
         SortByFolderBtn.Click += (_, __) => SetSort(SortOrder.Folder);
 
         // Search: filter as you type; Ctrl+F focuses the box, Escape clears it.
-        SearchBox.TextChanged += (_, __) => ApplyFilter();
+        SearchBox.TextChanged += (_, __) =>
+        {
+            _searchCursor = 0;
+            if (!Searching) _everywhere = false;
+            ApplyFilter();
+            LibraryScroll.ChangeView(null, 0, null, true);
+        };
+        SearchBox.SizeChanged += (_, e) => SearchBox.PlaceholderText = e.NewSize.Width < 310
+            ? "Search notes" : "Search notes and handwriting (Ctrl+F)";
+        SearchBox.PreviewKeyDown += SearchKey;
+        ScopeHere.Click += (_, _) => SetSearchScope(false);
+        ScopeAll.Click += (_, _) => SetSearchScope(true);
         SizeChanged += (_, e) => OnPageWidthChanged(e.NewSize.Width);
         SearchBox.KeyDown += (_, e) =>
         {
@@ -304,6 +336,7 @@ public sealed partial class HomePage : Page
             ShowUpdateNotice();
             MainWindow.SetDragRegion(HeaderDragRegion);
             HeaderBar.Padding = new Thickness(4, 0, 12 + MainWindow.CaptionButtonInset(this), 0);
+            ApplySidebarVisibility();
             ApplyNavSelection();
             ApplySortSelection();
             LoadFolderTree();
@@ -319,7 +352,7 @@ public sealed partial class HomePage : Page
     // In a narrow window the sidebar hides on its own so the notes keep their
     // room; the toggle still opens it there (and that choice is forgotten once
     // the window is wide again, where the user's own setting applies).
-    private const double SidebarAutoHideWidth = 760;
+    private const double SidebarAutoHideWidth = 900;
     private bool _narrow;
     private bool _narrowSidebarOpen;
 
@@ -328,10 +361,14 @@ public sealed partial class HomePage : Page
         if (_narrow) _narrowSidebarOpen = !_narrowSidebarOpen;
         else _sidebarOpen = !_sidebarOpen;
         ApplySidebarVisibility();
+        if (SidebarBorder.Visibility == Visibility.Visible) Reveal(SidebarBorder);
     }
 
     private void OnPageWidthChanged(double width)
     {
+        double gutter = width < 600 ? 14 : width < 1260 ? 26 : 40;
+        LibraryBody.Margin = new Thickness(gutter, 26, gutter, _selectMode ? 90 : 36);
+        SidebarBorder.Width = Math.Min(width * 0.65, width < 1260 ? 224 : 246);
         bool narrow = width > 0 && width < SidebarAutoHideWidth;
         if (narrow == _narrow) return;
         _narrow = narrow;
@@ -343,14 +380,21 @@ public sealed partial class HomePage : Page
     {
         bool open = _narrow ? _narrowSidebarOpen : _sidebarOpen;
         SidebarBorder.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        SidebarDismiss.Visibility = _narrow && open ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(SidebarBorder, _narrow ? 2 : 1);
+        SidebarBorder.Background = Controls.ThemeBrushes.Brush(ActualTheme,
+            _narrow ? "LibraryDrawerBrush" : "LibrarySidebarBrush");
+
+        Grid.SetColumn(MainLibrary, _narrow ? 0 : 1);
+        Grid.SetColumnSpan(MainLibrary, _narrow ? 2 : 1);
+        FitHeader();
     }
 
     // ── Sidebar navigation ────────────────────────────────────────────────────
 
     private void SelectNav(NavSection section)
     {
-        // A sidebar opened over a narrow window has done its job.
-        if (_narrow && _narrowSidebarOpen) { _narrowSidebarOpen = false; ApplySidebarVisibility(); }
+        BeginSectionChange();
         _activeSection = section;
         _selectedFolderPath = null;
         _activeTag = null;
@@ -358,6 +402,7 @@ public sealed partial class HomePage : Page
         ApplyNavSelection();
         SectionTitle.Text = section switch
         {
+            NavSection.Pinned  => "Pinned",
             NavSection.Trash   => "Trash",
             NavSection.Archive => "Archive",
             NavSection.Folders => "Folders",
@@ -368,6 +413,7 @@ public sealed partial class HomePage : Page
 
     private void SelectFolder(string folderPath)
     {
+        BeginSectionChange();
         _activeSection = NavSection.Folders;
         _selectedFolderPath = folderPath;
         _activeTag = null;
@@ -403,20 +449,11 @@ public sealed partial class HomePage : Page
 
     private void ApplyNavSelection()
     {
-        var accent = (Brush)Application.Current.Resources["SidebarSelectedBrush"];
-        var none   = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-
-        bool allNotes = _activeSection == NavSection.AllNotes && _activeTag is null && _activeSmartId is null;
-        AllNotesNavBtn.Background = allNotes ? accent : none;
-        TrashNavBtn.Background    = _activeSection == NavSection.Trash    ? accent : none;
-        ArchiveNavBtn.Background  = _activeSection == NavSection.Archive  ? accent : none;
-
-        AllNotesIcon.Foreground  = allNotes
-            ? (Brush)Application.Current.Resources["AppTextPrimaryBrush"]
-            : (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
-        AllNotesLabel.FontWeight = allNotes
-            ? new Windows.UI.Text.FontWeight { Weight = 600 }
-            : new Windows.UI.Text.FontWeight { Weight = 400 };
+        MarkNavigation(HomeNavBtn, _activeSection == NavSection.Home);
+        MarkNavigation(AllNotesNavBtn, _activeSection == NavSection.AllNotes && _activeTag is null && _activeSmartId is null);
+        MarkNavigation(PinnedNavBtn, _activeSection == NavSection.Pinned);
+        MarkNavigation(TrashNavBtn, _activeSection == NavSection.Trash);
+        MarkNavigation(ArchiveNavBtn, _activeSection == NavSection.Archive);
         ShowSelectedFolder();
     }
 
@@ -436,26 +473,20 @@ public sealed partial class HomePage : Page
 
     private void ApplySortSelection()
     {
-        var active   = (Brush)Application.Current.Resources["AppSurfaceBrush"];
-        var inactive = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        SortByDateBtn.Background   = _sortOrder == SortOrder.Date   ? active : inactive;
-        SortByNameBtn.Background   = _sortOrder == SortOrder.Name   ? active : inactive;
-        SortByFolderBtn.Background = _sortOrder == SortOrder.Folder ? active : inactive;
-
-        // Arrow only on the active option: down = newest first / Z→A.
-        var arrow = _sortDescending ? "" : "";
-        SortDateArrow.Glyph   = _sortOrder == SortOrder.Date   ? arrow : "";
-        SortNameArrow.Glyph   = _sortOrder == SortOrder.Name   ? arrow : "";
-        SortFolderArrow.Glyph = _sortOrder == SortOrder.Folder ? arrow : "";
+        SortLabel.Text = _sortOrder switch
+        {
+            SortOrder.Name => "Name",
+            SortOrder.Folder => "Folder",
+            _ => "Date edited"
+        };
+        SortArrow.Glyph = _sortDescending ? "\uE5DB" : "\uE5D8";
         string dir = _sortOrder == SortOrder.Date
             ? (_sortDescending ? "newest first" : "oldest first")
             : (_sortDescending ? "Z to A" : "A to Z");
-        ToolTipService.SetToolTip(_sortOrder switch
-        {
-            SortOrder.Name   => SortByNameBtn,
-            SortOrder.Folder => SortByFolderBtn,
-            _                => SortByDateBtn
-        }, $"Sorted {dir} (click to reverse)");
+        ToolTipService.SetToolTip(SortBtn, $"{SortLabel.Text}, {dir}");
+        ReverseSortBtn.Text = _sortOrder == SortOrder.Date
+            ? (_sortDescending ? "Oldest first" : "Newest first")
+            : (_sortDescending ? "A to Z" : "Z to A");
     }
 
     private void ApplySort(List<RecentItem> items)
@@ -486,7 +517,7 @@ public sealed partial class HomePage : Page
                 break;
         }
         // Pinned notes first, keeping the chosen order within each group.
-        if (items.Any(i => i.IsPinned))
+        if (_activeSection != NavSection.Home && items.Any(i => i.IsPinned))
         {
             var ordered = items.Where(i => i.IsPinned).Concat(items.Where(i => !i.IsPinned)).ToList();
             items.Clear();
@@ -494,47 +525,29 @@ public sealed partial class HomePage : Page
         }
     }
 
-    // Shows _allItems filtered by the search text (title or folder name). The
-    // "New note" card stays first and visible while not searching.
     private void ApplyFilter()
     {
         var q = SearchBox.Text.Trim();
-        bool hasNewCard = (_activeSection == NavSection.AllNotes && _activeTag is null && _activeSmartId is null) ||
-                          (_activeSection == NavSection.Folders && _selectedFolderPath is not null);
-        List<RecentItem> shown;
-        if (q.Length == 0)
-        {
-            shown = new List<RecentItem>(_allItems);
-            if (hasNewCard) shown.Insert(0, new RecentItem { IsNewCard = true });
-        }
-        else
-        {
-            // "#exa" matches tags starting with "exa"; plain text also matches tags.
-            var tagQuery = q.StartsWith('#') ? Services.NoteTags.Normalize(q) : null;
-            shown = _allItems.Where(i => tagQuery is not null
-                ? i.Tags.Any(t => t.StartsWith(tagQuery, StringComparison.OrdinalIgnoreCase))
-                : i.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
-                  i.FolderName.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
-                  i.Tags.Any(t => t.Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
-        }
-        RecentList.ItemsSource = shown;
-        int folders = ShowSubfolders();
-
-        if (q.Length > 0)
-        {
-            EmptyHintTitle.Text    = "No matching notes";
-            EmptyHintSubtitle.Text = $"Nothing matches \"{q}\".";
-            EmptyHint.Visibility   = shown.Count + folders == 0 ? Visibility.Visible : Visibility.Collapsed;
-            UpdateContentResults();
-        }
-        else
-        {
-            EmptyHintTitle.Text    = _emptyTitle;
-            EmptyHintSubtitle.Text = _emptySubtitle;
-            EmptyHint.Visibility   = _allItems.Count + folders == 0 ? Visibility.Visible : Visibility.Collapsed;
-            UpdateContentResults();
-        }
-        UpdateContinueRow();
+        bool home = _activeSection == NavSection.Home;
+        bool dashboard = home && q.Length == 0 && !_selectMode;
+        var resume = UpdateContinueRow(dashboard);
+        var shown = Searching ? SearchNotes(q) : _allItems.Except(resume).ToList();
+        ShowNoteRows(shown);
+        int folders = ShowSubfolders(dashboard);
+        if (home)
+            SectionTitle.Text = Searching ? "Search results" : _selectMode ? "All notes" :
+                _sortOrder == SortOrder.Date ? "Recently edited" : "More notes";
+        bool hasSections = dashboard && (folders > 0 || resume.Count > 0) || _selectedFolderPath != null;
+        SectionTitle.FontSize = hasSections ? 21 : 28;
+        LibraryHeadingRow.Visibility = hasSections && shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SortActions.Visibility = Searching || shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SearchOptions.Visibility = Searching ? Visibility.Visible : Visibility.Collapsed;
+        if (!Searching) IndexingRing.IsActive = false;
+        EmptyHintTitle.Text = Searching ? "No matching notes" : _emptyTitle;
+        EmptyHintSubtitle.Text = !Searching ? _emptySubtitle : CanWiden && !_everywhere
+            ? "Try All notes or a different search." : $"Nothing matches “{q}”.";
+        EmptyHint.Visibility = shown.Count + folders + resume.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyLibraryLayout();
     }
 
     private string _emptyTitle = "", _emptySubtitle = "";
@@ -600,7 +613,6 @@ public sealed partial class HomePage : Page
         while (d is not null && d is not GridViewItem) d = VisualTreeHelper.GetParent(d);
         if (d is not GridViewItem container) return;
         if (container.Content is not RecentItem item) return;
-        if (item.IsNewCard) return;
 
         // On a ticked note the menu is for all ticked notes, otherwise for this one.
         var selected = SelectedNotes();
@@ -640,10 +652,18 @@ public sealed partial class HomePage : Page
             flyout.Items.Add(new MenuFlyoutItem { Text = $"{notes.Count} notes selected", IsEnabled = false });
             flyout.Items.Add(new MenuFlyoutSeparator());
         }
-        if (inTrash) Add("Restore", "\uE166", async () => await RestoreFromTrashAsync(notes));
+        if (inTrash) Add("Restore", "\uE938", async () => await RestoreFromTrashAsync(notes));
         else if (inArchive) Add("Unarchive", "\uE169", async () => await UnarchiveAsync(notes));
         else
         {
+            if (notes.Count == 1)
+            {
+                Add(MainWindow.FindOpenTab(item.Path) is null ? "Open in new tab" : "Switch to tab",
+                    "\uE89E", () => OpenLibraryNote(item));
+                Add(item.IsPinned ? "Unpin" : "Pin to the top", "\uF10D", () => TogglePin(item.Path));
+                Add("Rename…", "\uE3C9", async () => await RenameNoteAsync(item));
+                flyout.Items.Add(new MenuFlyoutSeparator());
+            }
             Add("Move to…", "\uE2C8", async () => await MoveToFolderAsync(notes));
             Add("Tags…", "\uE9EF", async () => await EditTagsForSelectedAsync(notes));
             Add("Archive", "\uE149", async () => await ArchiveSelectedAsync(notes));
@@ -688,7 +708,14 @@ public sealed partial class HomePage : Page
 
     private void SetSelectMode(bool on)
     {
+        bool regroup = on != _selectMode && (_activeSection == NavSection.Home || Searching);
+        SelectionBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (on) { HideMoveNotice(); Reveal(SelectionBar); }
+        var margin = LibraryBody.Margin;
+        LibraryBody.Margin = new Thickness(margin.Left, margin.Top, margin.Right, on ? 90 : 36);
         _selectMode = on;
+        // In selection mode the resume cards rejoin the collection, including for Ctrl+A.
+        if (regroup && on) ApplyFilter();
         if (on)
         {
             RecentList.SelectionMode      = ListViewSelectionMode.Multiple;
@@ -711,6 +738,8 @@ public sealed partial class HomePage : Page
             TagsBtn.Visibility         = (inTrash || inArchive) ? Visibility.Collapsed : Visibility.Visible;
             ArchiveBtn.Visibility      = (inTrash || inArchive) ? Visibility.Collapsed : Visibility.Visible;
             DeleteBtnLabel.Text        = (inTrash || inArchive) ? "Delete permanently" : "Move to Trash";
+            ToolTipService.SetToolTip(DeleteBtn, DeleteBtnLabel.Text);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DeleteBtn, DeleteBtnLabel.Text);
             var live = (inTrash || inArchive) ? Visibility.Collapsed : Visibility.Visible;
             SelectMoreSep.Visibility = PinSelectedItem.Visibility = UnpinSelectedItem.Visibility = live;
             _selectAnchor = -1;
@@ -729,9 +758,10 @@ public sealed partial class HomePage : Page
             }
             RecentList.SelectionMode      = ListViewSelectionMode.None;
             RecentList.IsItemClickEnabled = true;
-            HeaderNormal.Visibility       = Visibility.Visible;
+            HeaderNormal.Visibility       = _searchExpanded ? Visibility.Collapsed : Visibility.Visible;
             HeaderSelect.Visibility       = Visibility.Collapsed;
         }
+        if (regroup && !on) ApplyFilter();
         FitHeader();
     }
 
@@ -741,7 +771,7 @@ public sealed partial class HomePage : Page
     // (plain PDFs never annotated, .yunote files never saved since thumbnails
     // were added — most trash items), renders a first-page fallback. Called
     // fire-and-forget: cards appear immediately, previews pop in via binding.
-    private static async Task LoadThumbnailAsync(RecentItem item, string path)
+    internal static async Task LoadThumbnailAsync(RecentItem item, string path)
     {
         byte[]? thumb = null;
         try
@@ -764,23 +794,18 @@ public sealed partial class HomePage : Page
 
     private void Refresh()
     {
+        RecentList.CanDragItems = !InStorage;
+        _allLiveItems = null;
+        if (_activeSection is NavSection.Folders or NavSection.Archive or NavSection.Trash)
+            UpdateNavigationCounts(GetAllNotePaths(App.Services.Settings.Current.DocumentsFolder)
+                .Concat(App.Services.Settings.Current.RecentDocuments.Where(IsLiveNotePath)));
         RebuildTagList();
         RebuildSmartFolderList();
 
         // ── Trash ─────────────────────────────────────────────────────────────
         if (_activeSection == NavSection.Trash)
         {
-            var trashItems = new List<RecentItem>();
-            if (Directory.Exists(TrashFolder))
-            {
-                var paths = Directory.GetFiles(TrashFolder, "*.pdf")
-                    .Concat(Directory.GetFiles(TrashFolder, "*.yunote"));
-                foreach (var p in paths)
-                {
-                    try { trashItems.Add(MakeItem(App.Services.Documents.ReadInfo(p), App.Services.Settings.Current.DocumentsFolder)); }
-                    catch { }
-                }
-            }
+            var trashItems = StoredNotes(TrashFolder);
             ShowItems(trashItems, "Trash is empty", "Deleted notes will appear here.");
             return;
         }
@@ -788,12 +813,7 @@ public sealed partial class HomePage : Page
         // ── Archive ───────────────────────────────────────────────────────────
         if (_activeSection == NavSection.Archive)
         {
-            var archiveItems = new List<RecentItem>();
-            foreach (var p in GetAllNotePaths(ArchiveFolder))
-            {
-                try { archiveItems.Add(MakeItem(App.Services.Documents.ReadInfo(p), ArchiveFolder)); }
-                catch { }
-            }
+            var archiveItems = StoredNotes(ArchiveFolder);
             ShowItems(archiveItems, "Archive is empty", "Archived notes and folders will appear here.");
             return;
         }
@@ -821,7 +841,13 @@ public sealed partial class HomePage : Page
         // ── All notes ─────────────────────────────────────────────────────────
         var items = BuildAllNoteItems();
         _allLiveItems = items;
+        UpdateNavigationCounts(items.Select(i => i.Path));
         RebuildSmartFolderList();
+        if (_activeSection == NavSection.Pinned)
+        {
+            ShowItems(items.Where(i => i.IsPinned).ToList(), "No pinned notes", "Open a note's menu and choose Pin to the top.");
+            return;
+        }
         if (ActiveSmartFolder is { } smart)
         {
             items = items.Where(i => MatchesSmartFolder(smart, i)).ToList();
@@ -860,7 +886,7 @@ public sealed partial class HomePage : Page
         foreach (var p in recent.ToList())
         {
             if (seen.Contains(p)) continue;
-            if (!File.Exists(p)) { stale.Add(p); continue; }
+            if (!IsLiveNotePath(p)) { stale.Add(p); continue; }
             try
             {
                 var info = App.Services.Documents.ReadInfo(p);
@@ -920,158 +946,6 @@ public sealed partial class HomePage : Page
 
     private static void TouchRecent(string path) => App.Services.Settings.TouchRecent(path);
 
-    private async Task NewNoteAsync()
-    {
-        var box = new TextBox { Text = "Untitled", Width = 320 };
-        var folder = (_activeSection == NavSection.Folders && _selectedFolderPath is not null)
-            ? _selectedFolderPath
-            : App.Services.Settings.Current.DocumentsFolder;
-        var folderInfo = App.Services.Settings.Current.Folders.FirstOrDefault(f =>
-            string.Equals(f.Path, folder, StringComparison.OrdinalIgnoreCase));
-
-        // Starts on the folder's default template, if it has one.
-        var selectedTemplate = TemplateKind.Blank;
-        var defaultCustom = Services.TemplateLibrary.FromKey(folderInfo?.DefaultTemplate);
-        if (defaultCustom is null && Enum.TryParse<TemplateKind>(folderInfo?.DefaultTemplate, out var defKind))
-            selectedTemplate = defKind;
-        bool customSelected = defaultCustom is not null;
-
-        // Template picker — selectable preview cards (same previews as the editor).
-        var accent = (Brush)Application.Current.Resources["AppAccentBrush"];
-        var border = (Brush)Application.Current.Resources["AppBorderBrush"];
-        var previewRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var sizePicker = new TemplateSizePicker(selectedTemplate,
-            folderInfo?.DefaultTemplateSpacing ?? TemplateSizePicker.DefaultSpacing);
-        ContentDialog? dlg = null;
-        var customRow = new CustomTemplateRow(this, () => dlg, defaultCustom?.Id);
-
-        void HighlightBuiltIn()
-        {
-            foreach (Button cand in previewRow.Children.OfType<Button>())
-            {
-                var b = (Border)cand.Content;
-                bool match = !customSelected && (TemplateKind)cand.Tag == selectedTemplate;
-                b.BorderThickness = new Thickness(match ? 2.5 : 1);
-                b.BorderBrush = match ? accent : border;
-            }
-            sizePicker.View.Visibility = customSelected ? Visibility.Collapsed : Visibility.Visible;
-        }
-        customRow.Selected += t =>
-        {
-            customSelected = t is not null;
-            HighlightBuiltIn();
-        };
-
-        foreach (TemplateKind k in (TemplateKind[])Enum.GetValues(typeof(TemplateKind)))
-        {
-            bool isSel = !customSelected && k == selectedTemplate;
-            var card = new Border
-            {
-                BorderThickness = new Thickness(isSel ? 2.5 : 1),
-                BorderBrush = isSel ? accent : border,
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(6),
-                Background = (Brush)Application.Current.Resources["AppSurfaceBrush"],
-            };
-            var stack = new StackPanel();
-            stack.Children.Add(EditorPage.BuildTemplatePreview(k, 80, 104));
-            stack.Children.Add(new TextBlock
-            {
-                Text = k.ToString(),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                FontSize = 12,
-                Margin = new Thickness(0, 6, 0, 0)
-            });
-            card.Child = stack;
-
-            var btn = new Button
-            {
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                Padding = new Thickness(0),
-                Content = card,
-                Tag = k
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, $"{k} template");
-            btn.Click += (s, _) =>
-            {
-                selectedTemplate = (TemplateKind)((Button)s).Tag;
-                customSelected = false;
-                customRow.ClearSelection();
-                sizePicker.SetKind(selectedTemplate);
-                HighlightBuiltIn();
-            };
-            previewRow.Children.Add(btn);
-        }
-
-        var root = new StackPanel { Spacing = 10 };
-        root.Children.Add(new TextBlock { Text = "Name", FontSize = 13 });
-        root.Children.Add(box);
-        root.Children.Add(new TextBlock { Text = "Template", FontSize = 13, Margin = new Thickness(0, 6, 0, 0) });
-        root.Children.Add(new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = previewRow
-        });
-        root.Children.Add(customRow.View);
-        root.Children.Add(sizePicker.View);
-        // Only inside a folder: remember this choice for the folder's next notes.
-        CheckBox? makeDefault = null;
-        if (folderInfo is not null)
-        {
-            makeDefault = new CheckBox
-            {
-                Content = $"Use this template for new notes in “{folderInfo.Name}”",
-                IsChecked = folderInfo.DefaultTemplate is not null,
-            };
-            root.Children.Add(makeDefault);
-        }
-        HighlightBuiltIn();
-
-        dlg = new ContentDialog
-        {
-            Title = "New note", Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-            PrimaryButtonText = "Create", CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = this.XamlRoot
-        };
-        if (await customRow.ShowHostAsync(dlg) != ContentDialogResult.Primary) return;
-        var title  = string.IsNullOrWhiteSpace(box.Text) ? "Untitled" : box.Text.Trim();
-        var custom = customSelected ? customRow.Current : null;
-
-        if (folderInfo is not null && makeDefault is not null)
-        {
-            if (makeDefault.IsChecked == true)
-            {
-                folderInfo.DefaultTemplate = custom is not null
-                    ? Services.TemplateLibrary.KeyFor(custom)
-                    : selectedTemplate.ToString();
-                folderInfo.DefaultTemplateSpacing = custom is null ? sizePicker.Spacing : null;
-            }
-            else
-            {
-                folderInfo.DefaultTemplate = null;
-                folderInfo.DefaultTemplateSpacing = null;
-            }
-            App.Services.Settings.Save();
-        }
-
-        Directory.CreateDirectory(folder);
-        var path = UniquePath(folder, title, ".pdf");
-        var doc  = App.Services.Documents.CreatePdf(path, title, App.Services.PdfContainer,
-            custom is null ? selectedTemplate : TemplateKind.Blank, sizePicker.Spacing,
-            custom is null ? null : page => Services.TemplateLibrary.ApplyTo(page, custom));
-        if (custom is not null)
-        {
-            // The PDF pages other apps see get the paper on the first full save.
-            doc.IsDirty = true;
-            doc.MarkFlattenDirty(null);
-        }
-        TouchRecent(doc.Info.FilePath);
-        MainWindow.Navigate<EditorPage>(this, doc, new DrillInNavigationTransitionInfo());
-    }
-
     private async Task OpenExistingAsync()
     {
         var picker = new FileOpenPicker();
@@ -1124,48 +998,20 @@ public sealed partial class HomePage : Page
         MainWindow.Navigate<EditorPage>(this, path, new SuppressNavigationTransitionInfo());
     }
 
-    private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
+    private void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (_activeSection is NavSection.Trash or NavSection.Archive) return;
-        if (e.ClickedItem is RecentItem r)
+        if (e.ClickedItem is not RecentItem item) return;
+        if (_activeSection is NavSection.Trash or NavSection.Archive)
         {
-            if (r.IsNewCard) { await NewNoteAsync(); return; }
-            TouchRecent(r.Path);
-            // Ctrl+click opens the note in a new editor tab.
-            var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control);
-            if (ctrl.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
-                MainWindow.Navigate<EditorPage>(this, new EditorTabRequest(r.Path), new SuppressNavigationTransitionInfo());
-            else
-                OpenPath(r.Path);
+            if (RecentList.ContainerFromItem(item) is FrameworkElement anchor)
+                BuildNoteMenu(item, new() { item }).ShowAt(anchor);
+            return;
         }
+        OpenLibraryNote(item);
     }
 
-    // ── Card hover lift ───────────────────────────────────────────────────────
-
-    private void Card_PointerEntered(object sender, PointerRoutedEventArgs e)
+    private void TogglePin(string path)
     {
-        if (sender is not FrameworkElement el) return;
-        el.ScaleTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(150) };
-        el.TranslationTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(150) };
-        el.CenterPoint = new System.Numerics.Vector3((float)el.ActualWidth / 2f, (float)el.ActualHeight / 2f, 0);
-        el.Scale = new System.Numerics.Vector3(1.03f, 1.03f, 1f);
-        el.Translation = new System.Numerics.Vector3(0, 0, 16);
-        if (el.FindName("PinBtn") is Button pin) pin.Opacity = 1;
-    }
-
-    private void Card_PointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement el) return;
-        el.Scale = System.Numerics.Vector3.One;
-        el.Translation = System.Numerics.Vector3.Zero;
-        if (el.FindName("PinBtn") is Button pin && el.DataContext is RecentItem item) pin.Opacity = item.PinOpacity;
-    }
-
-    // ── Pinned notes ──────────────────────────────────────────────────────────
-
-    private void PinButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string path }) return;
         var pins = App.Services.Settings.Current.PinnedNotes;
         bool pin = !pins.Contains(path, StringComparer.OrdinalIgnoreCase);
         if (pin) pins.Add(path); else pins.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
@@ -1175,53 +1021,6 @@ public sealed partial class HomePage : Page
 
     private static bool IsPinnedPath(string path) =>
         App.Services.Settings.Current.PinnedNotes.Contains(path, StringComparer.OrdinalIgnoreCase);
-
-    // ── Continue where you left off ───────────────────────────────────────────
-    // Up to three recently opened notes with the page you were on; opening one
-    // returns to that page (the editor restores it).
-    private void UpdateContinueRow()
-    {
-        ContinueList.Children.Clear();
-        bool show = _activeSection == NavSection.AllNotes && SearchBox.Text.Trim().Length == 0;
-        var s = App.Services.Settings.Current;
-        var res = Application.Current.Resources;
-        foreach (var path in s.RecentDocuments)
-        {
-            if (ContinueList.Children.Count >= 3 || !show) break;
-            var item = _allItems.FirstOrDefault(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (item is null) continue;
-            int page = s.LastPageByDocument.TryGetValue(path, out var p) ? p + 1 : 1;
-
-            var thumb = new Image { Width = 34, Height = 46, Stretch = Stretch.Uniform };
-            thumb.SetBinding(Image.SourceProperty, new Microsoft.UI.Xaml.Data.Binding { Path = new PropertyPath("Thumbnail"), Source = item });
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
-            text.Children.Add(new TextBlock { Text = item.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 });
-            text.Children.Add(new TextBlock
-            {
-                Text = $"Page {page}" + (item.Pages > 1 ? $" of {item.Pages}" : "") + $" · {item.Subtitle}",
-                FontSize = 11, Foreground = (Brush)res["AppTextSecondaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170,
-            });
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            row.Children.Add(new Border
-            {
-                Child = thumb, Background = new SolidColorBrush(Microsoft.UI.Colors.White), CornerRadius = new CornerRadius(3),
-                BorderBrush = (Brush)res["AppBorderBrush"], BorderThickness = new Thickness(1),
-            });
-            row.Children.Add(text);
-
-            var btn = new Button
-            {
-                Content = row, Padding = new Thickness(8, 6, 14, 6), CornerRadius = new CornerRadius(10),
-                Background = (Brush)res["AppSurfaceBrush"], BorderBrush = (Brush)res["AppBorderBrush"], BorderThickness = new Thickness(1),
-            };
-            ToolTipService.SetToolTip(btn, $"Continue {item.Title} on page {page}");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, $"Continue {item.Title} on page {page}");
-            string target = item.Path;
-            btn.Click += (_, __) => { TouchRecent(target); OpenPath(target); };
-            ContinueList.Children.Add(btn);
-        }
-        ContinuePanel.Visibility = ContinueList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
 
     private static string UniquePath(string folder, string title, string ext)
     {

@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
 using YuNotes.Services;
+using YuNotes.Tools;
 using TextBox = Microsoft.UI.Xaml.Controls.TextBox;
 
 namespace YuNotes.Views;
@@ -36,6 +37,11 @@ public sealed partial class EditorPage
 
     private void InitStudy()
     {
+        StudyTapeItem.Click += (_, __) =>
+        {
+            SelectTool(ToolKind.Tape);
+            ShowToast("Cover an answer with tape, then choose Study to quiz yourself.");
+        };
         StudyQuizItem.Click   += (_, __) => StartQuiz();
         StudyCardsItem.Click  += async (_, __) => await ShowFlashcardsAsync(null);
         StudyMissedItem.Click += (_, __) => StartQuiz(missedOnly: true);
@@ -48,6 +54,7 @@ public sealed partial class EditorPage
         };
         StudyMenu.Opening += (_, __) =>
         {
+            UpdateStudyMenu();
             int missed = StudyDeck.Missed(NotePath).Count;
             StudyMissedItem.Text = missed > 0 ? $"Quiz only the missed ({missed})" : "Quiz only the missed";
             StudyMissedItem.IsEnabled = StudyResetItem.IsEnabled = missed > 0;
@@ -86,11 +93,12 @@ public sealed partial class EditorPage
         KeyboardAccelerators.Add(f6);
     }
 
-    // The Study button shows once the note has tape.
-    private void UpdateStudyButton()
+    private void UpdateStudyMenu()
     {
-        if (StudyShell is null) return;
-        StudyShell.Visibility = _doc is not null && Canvas.TapeCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool hasTape = _doc != null && Canvas.TapeCount > 0;
+        StudyTapeItem.Visibility = hasTape ? Visibility.Collapsed : Visibility.Visible;
+        StudyQuizItem.Visibility = StudyCardsItem.Visibility = StudyMissedSep.Visibility =
+            StudyMissedItem.Visibility = StudyResetItem.Visibility = hasTape ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private StudyItem? CurrentStudyItem =>
@@ -101,6 +109,7 @@ public sealed partial class EditorPage
     private void StartQuiz(bool missedOnly = false, List<StudyItem>? only = null)
     {
         if (_doc is null || _presenting) return;
+        ExitFocusMode();
         var items = Canvas.StudyItems();
         if (items.Count == 0)
         {

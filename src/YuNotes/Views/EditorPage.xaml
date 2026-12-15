@@ -8,6 +8,17 @@
     KeyboardAcceleratorPlacementMode="Hidden"
     Background="{ThemeResource AppBackgroundBrush}">
 
+    <Page.Resources>
+        <Style x:Key="HeaderIcon" TargetType="Button" BasedOn="{StaticResource TopBarIconButtonStyle}">
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style x:Key="HeaderAction" TargetType="Button" BasedOn="{StaticResource TopBarAddButtonStyle}">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+    </Page.Resources>
+
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition x:Name="RowTop" Height="Auto" />
@@ -134,7 +145,7 @@
                     <Grid x:Name="PenGroup" VerticalAlignment="Center">
                         <ToggleButton x:Name="ToolPen" Style="{StaticResource ToolToggleButtonStyle}"
                                       ToolTipService.ToolTip="Pen" AutomationProperties.Name="Pen" IsChecked="True">
-                            <FontIcon x:Name="PenIcon" Glyph="&#xf366;" />
+                            <FontIcon x:Name="PenIcon" Glyph="&#xf604;" />
                         </ToggleButton>
                         <Button x:Name="ToolPenChevron" Width="14" Height="14"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -224,7 +235,7 @@
                                                           Style="{StaticResource OptionCardStyle}" IsChecked="True"
                                                           ToolTipService.ToolTip="Erase whole strokes" AutomationProperties.Name="Erase whole strokes">
                                                 <StackPanel Spacing="6">
-                                                    <FontIcon Glyph="&#xf747;" FontSize="22" HorizontalAlignment="Center" />
+                                                    <FontIcon Glyph="&#xe6d0;" FontSize="22" HorizontalAlignment="Center" />
                                                     <TextBlock Text="Stroke" FontSize="{StaticResource FontSizeCaption}" HorizontalAlignment="Center" />
                                                 </StackPanel>
                                             </ToggleButton>
@@ -257,7 +268,11 @@
                     <Grid x:Name="ShapeGroup" VerticalAlignment="Center">
                         <ToggleButton x:Name="ToolShape" Style="{StaticResource ToolToggleButtonStyle}"
                                       ToolTipService.ToolTip="Shape" AutomationProperties.Name="Shape">
-                            <FontIcon x:Name="ShapeIcon" Glyph="&#xe574;" FontSize="18" />
+                            <Grid>
+                                <FontIcon x:Name="ShapeIcon" Glyph="&#xe574;" FontSize="18" />
+                                <!-- Same centered axes and positive arrowheads as the drawn shape. -->
+                                <PathIcon x:Name="AxesIcon" Visibility="Collapsed" Width="16" Height="16" />
+                            </Grid>
                         </ToggleButton>
                         <Button x:Name="ToolShapeChevron" Width="14" Height="14"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -297,7 +312,7 @@
                                                           Style="{StaticResource OptionCardStyle}"
                                                           ToolTipService.ToolTip="Coordinate axes with tick marks" AutomationProperties.Name="Coordinate axes with tick marks">
                                                 <StackPanel Spacing="6">
-                                                    <FontIcon Glyph="&#xe6e1;" FontSize="22" HorizontalAlignment="Center" />
+                                                    <PathIcon x:Name="AxesPreview" Width="18" Height="18" Margin="2" HorizontalAlignment="Center" />
                                                     <TextBlock Text="Axes" FontSize="{StaticResource FontSizeCaption}" HorizontalAlignment="Center" />
                                                 </StackPanel>
                                             </ToggleButton>
@@ -333,7 +348,7 @@
                                             <ToggleButton x:Name="ShapeTriangleItem" AutomationProperties.Name="Triangle" Grid.Column="3"
                                                           Style="{StaticResource OptionCardStyle}">
                                                 <StackPanel Spacing="6">
-                                                    <FontIcon Glyph="&#xf0a8;" FontSize="22" HorizontalAlignment="Center" />
+                                                    <FontIcon Glyph="&#xe86b;" FontSize="22" HorizontalAlignment="Center" />
                                                     <TextBlock Text="Triangle" FontSize="{StaticResource FontSizeCaption}" HorizontalAlignment="Center" />
                                                 </StackPanel>
                                             </ToggleButton>
@@ -347,7 +362,7 @@
                         <ToggleButton x:Name="ToolLaser" Style="{StaticResource ToolToggleButtonStyle}"
                                       ToolTipService.ToolTip="Laser pointer: points without writing"
                                       AutomationProperties.Name="Laser pointer">
-                            <FontIcon Glyph="&#xe762;" FontSize="18" />
+                            <FontIcon Glyph="&#xf747;" FontSize="18" />
                         </ToggleButton>
                         <Button x:Name="ToolLaserChevron" Width="14" Height="14"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -606,7 +621,7 @@
                 <Button x:Name="SelToTextBtn" Style="{StaticResource ToolButtonStyle}"
                         ToolTipService.ToolTip="Convert handwriting to text"
                         AutomationProperties.Name="Convert handwriting to text">
-                    <FontIcon Glyph="&#xf6f1;" />
+                    <FontIcon Glyph="&#xeb02;" />
                 </Button>
                 <Button x:Name="SelSaveStickerBtn" Style="{StaticResource ToolButtonStyle}"
                         ToolTipService.ToolTip="Save as sticker, to drop into any note"
@@ -634,42 +649,6 @@
                 <Border Background="{ThemeResource AppBorderBrush}" Width="1" Height="24" Margin="2,0" VerticalAlignment="Center" />
                 <Button x:Name="SelClearBtn" Style="{StaticResource ToolButtonStyle}" ToolTipService.ToolTip="Clear selection (Esc)" AutomationProperties.Name="Clear selection">
                     <FontIcon Glyph="&#xe5cd;" />
-                </Button>
-            </StackPanel>
-        </Border>
-
-        <!-- Find-text panel — floats at top-right of canvas, shown by Search button -->
-        <Border x:Name="SearchPanel"
-                Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
-                Canvas.ZIndex="9"
-                HorizontalAlignment="Right" VerticalAlignment="Top"
-                Margin="0,14,14,0"
-                Visibility="Collapsed"
-                CornerRadius="14"
-                Background="{ThemeResource AppToolbarBrush}"
-                BorderBrush="{ThemeResource AppBorderBrush}"
-                BorderThickness="1"
-                Translation="0,0,28">
-            <Border.Shadow>
-                <ThemeShadow />
-            </Border.Shadow>
-            <StackPanel Orientation="Horizontal" Spacing="4" Padding="10,6" VerticalAlignment="Center">
-                <TextBox x:Name="SearchBox" PlaceholderText="Find in note, handwriting too" Width="230"
-                         VerticalAlignment="Center" BorderThickness="1" CornerRadius="6" Padding="6,4" />
-                <TextBlock x:Name="SearchCountLabel" VerticalAlignment="Center" MinWidth="64"
-                           Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="12"
-                           TextAlignment="Center" />
-                <Button x:Name="SearchPrevBtn" Style="{StaticResource ToolButtonStyle}"
-                        ToolTipService.ToolTip="Previous match" AutomationProperties.Name="Previous match" IsEnabled="False">
-                    <FontIcon Glyph="&#xe5ce;" FontSize="12" />
-                </Button>
-                <Button x:Name="SearchNextBtn" Style="{StaticResource ToolButtonStyle}"
-                        ToolTipService.ToolTip="Next match" AutomationProperties.Name="Next match" IsEnabled="False">
-                    <FontIcon Glyph="&#xe5cf;" FontSize="12" />
-                </Button>
-                <Button x:Name="SearchCloseBtn" Style="{StaticResource ToolButtonStyle}"
-                        ToolTipService.ToolTip="Close" AutomationProperties.Name="Close">
-                    <FontIcon Glyph="&#xe5cd;" FontSize="12" />
                 </Button>
             </StackPanel>
         </Border>
@@ -827,390 +806,403 @@
             </Grid>
         </Border>
 
-        <!-- Pinned bar (top, non-floating): back + history/file left, doc title center, view/actions right -->
-        <Border x:Name="TopBar"
-                Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4"
-                Background="Transparent"
-                BorderBrush="{ThemeResource AppChromeHairlineBrush}"
-                BorderThickness="0,0,0,1">
-            <!-- Transparent so the window Mica reads through the bar (quieter than a
-                 solid surface, no glass); a soft hairline separates it from the
-                 canvas. Fixed 48dip so the compact button clusters share a
-                 centerline with the Tall caption-button band. -->
-            <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid x:Name="TopBarGrid" Height="48" Padding="8,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Window drag region. SetTitleBar turns this element's bounds into
-                     non-client space (controls overlapping it lose input), so it only
-                     covers the empty center column, not the button clusters. -->
-                <Border x:Name="TopBarDragRegion" Grid.Column="1"
-                        Background="Transparent" />
-
-                <!-- Left: home · share menu · undo/redo. Single actions are plain
-                     icons (fill on hover only); only menus get an outlined pill. -->
-                <StackPanel x:Name="TopBarLeft" Grid.Column="0" Orientation="Horizontal" Spacing="4"
-                            VerticalAlignment="Center">
-                    <Button x:Name="BackBtn" Style="{StaticResource TopBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Home" AutomationProperties.Name="Home">
-                        <FontIcon Glyph="&#xe88a;" FontSize="18" />
-                    </Button>
-                    <!-- Everything that takes the note somewhere else, in one menu. -->
-                    <Border Style="{StaticResource TopBarGroupStyle}" Margin="4,0">
-                        <Button x:Name="ShareBtn" Style="{StaticResource TopBarAddButtonStyle}"
-                                Width="Auto" ToolTipService.ToolTip="Share, move to a folder, export and earlier versions"
-                                AutomationProperties.Name="Share">
-                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xe80d;" FontSize="16" />
-                                <TextBlock Text="Share" FontSize="13"
-                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                           VerticalAlignment="Center" />
-                                <FontIcon Glyph="&#xe5cf;" FontSize="11" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout Placement="Bottom" ShouldConstrainToRootBounds="True">
-                                    <MenuFlyoutItem x:Name="SharePdfItem" Text="Share as PDF">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe415;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="SharePagePngItem" Text="Share this page as an image">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3f4;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="ShareAllPngItem" Text="Share all pages as images">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3f4;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem x:Name="MoveToFolderItem" Text="Move to folder…">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe2c8;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="ExportBtn" Text="Export to a file…">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf3b2;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="VersionsBtn" Text="Earlier versions…">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe889;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Border>
-                    <Border x:Name="UndoDivider" Style="{StaticResource TopBarDividerStyle}" />
-                    <Button x:Name="UndoBtn" Style="{StaticResource TopBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" IsEnabled="False">
-                        <FontIcon Glyph="&#xe166;" FontSize="18" />
-                    </Button>
-                    <Button x:Name="RedoBtn" Style="{StaticResource TopBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo" IsEnabled="False">
-                        <FontIcon Glyph="&#xe15a;" FontSize="18" />
-                    </Button>
-                </StackPanel>
-
-                <!-- Center: document title + save state. Sits over the drag region,
-                     which owns all input there; TopBarTitleHost (title and the save
-                     state) is carved out as a passthrough rect (UpdateTitlePassthrough)
-                     so the title can be clicked to rename and the state to save, while
-                     the rest still drags the window. -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal"
-                            HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel x:Name="TopBarTitleHost" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                        <Grid VerticalAlignment="Center">
-                            <Button x:Name="TopBarTitleBtn"
-                                    Background="Transparent" BorderThickness="0"
-                                    Padding="8,4" CornerRadius="6"
-                                    ToolTipService.ToolTip="Rename" AutomationProperties.Name="Rename">
-                                <TextBlock x:Name="TopBarTitle"
-                                           FontSize="14" FontWeight="SemiBold" MaxWidth="360"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
+        <!-- The page controls move below the title when the window is narrow. -->
+        <Border x:Name="TopBar" Grid.Row="0" Grid.ColumnSpan="4"
+                Background="{ThemeResource LibrarySidebarBrush}"
+                BorderBrush="{ThemeResource AppChromeHairlineBrush}" BorderThickness="0,0,0,1">
+            <Grid RowDefinitions="Auto,Auto,Auto">
+                <Grid x:Name="TopBarGrid" RowDefinitions="56,Auto">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border x:Name="TopBarDragRegion" Grid.Column="1" Background="Transparent" />
+                        <StackPanel x:Name="TopBarLeft" Orientation="Horizontal" Spacing="6"
+                                    Margin="12,0,0,0" VerticalAlignment="Center">
+                            <Button x:Name="BackBtn" Style="{StaticResource HeaderIcon}"
+                                    AutomationProperties.Name="Home" ToolTipService.ToolTip="Return to your library">
+                                <FontIcon Glyph="&#xE88A;" FontSize="19" />
                             </Button>
-                            <TextBox x:Name="TopBarTitleBox"
-                                     Visibility="Collapsed"
-                                     FontSize="14" FontWeight="SemiBold"
-                                     MinWidth="200" MaxWidth="360"
-                                     VerticalAlignment="Center" />
-                        </Grid>
-                        <!-- Save state doubles as the save button (autosave does the rest).
-                             Shown only while saving or unsaved; "Saved" shows briefly, then fades. -->
-                        <Button x:Name="SaveStateBtn"
-                                Background="Transparent" BorderThickness="0"
-                                Padding="8,4" CornerRadius="6"
-                                Visibility="Collapsed"
-                                ToolTipService.ToolTip="Save now (Ctrl+S)"
-                                AutomationProperties.Name="Save">
-                            <Button.OpacityTransition>
-                                <ScalarTransition Duration="0:0:0.3" />
-                            </Button.OpacityTransition>
-                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <FontIcon x:Name="SaveStateCheck" Glyph="&#xe5ca;" FontSize="14"
-                                          Foreground="{ThemeResource AppSuccessBrush}" VerticalAlignment="Center" />
-                                <Ellipse x:Name="SaveStateDot" Width="6" Height="6"
-                                         Fill="{ThemeResource AppAccentBrush}" Visibility="Collapsed"
-                                         VerticalAlignment="Center" />
-                                <TextBlock x:Name="SaveStateText" Text="Saved"
-                                           FontSize="12" Foreground="{ThemeResource AppSuccessBrush}"
-                                           VerticalAlignment="Center" />
+                            <Border Style="{StaticResource TopBarDividerStyle}" Margin="4,0" />
+                            <Grid x:Name="NoteTitleSlot" MaxWidth="184" VerticalAlignment="Center">
+                                <Button x:Name="TopBarTitleBtn" Background="{ThemeResource SidebarHoverBrush}"
+                                        HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
+                                        Padding="12,0" Height="36" CornerRadius="8" BorderThickness="0"
+                                        ToolTipService.ToolTip="Switch or rename note" AutomationProperties.Name="Switch or rename note">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <FontIcon x:Name="NoteTitleIcon" Margin="0,0,8,0" Glyph="&#xE24D;" FontSize="18"
+                                                  Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock x:Name="TopBarTitle" Grid.Column="1" FontSize="14" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <FontIcon Grid.Column="2" Margin="6,0,0,0" Glyph="&#xE5CF;" FontSize="16"
+                                                  Foreground="{ThemeResource AppAccentBrush}" />
+                                    </Grid>
+                                </Button>
+                                <TextBox x:Name="TopBarTitleBox" Visibility="Collapsed" MinWidth="0" Width="184"
+                                         FontSize="14" FontWeight="SemiBold" CornerRadius="9" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Rename note" />
+                            </Grid>
+                            <Button x:Name="TabAddBtn" Style="{StaticResource HeaderIcon}"
+                                    ToolTipService.ToolTip="New note" AutomationProperties.Name="New note">
+                                <FontIcon Glyph="&#xE145;" FontSize="21" />
+                                <FlyoutBase.AttachedFlyout>
+                                    <Flyout x:Name="TabAddFlyout" Placement="Bottom" ShouldConstrainToRootBounds="True">
+                                        <Grid Width="342" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+                                            <TextBox x:Name="TabSearch" PlaceholderText="Search notes and folders" CornerRadius="8"
+                                                     AutomationProperties.Name="Open a note in a new tab" />
+                                            <TextBlock x:Name="TabSummary" Grid.Row="1" FontSize="12" Margin="5,0"
+                                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                            <ListView x:Name="TabMatches" Grid.Row="2" IsItemClickEnabled="True" MaxHeight="320"
+                                                      SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                                                      AutomationProperties.Name="Notes to open">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,5">
+                                                            <Grid Width="35" Height="43" Background="{ThemeResource AppSurfaceVariantBrush}" CornerRadius="4">
+                                                                <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE24D;" FontSize="20" />
+                                                                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" VerticalAlignment="Top" />
+                                                            </Grid>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding FolderName}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                                            </StackPanel>
+                                                            <FontIcon Grid.Column="2" Glyph="&#xF10D;" FontFamily="{StaticResource MaterialIconsFamily}" FontSize="17"
+                                                                      Visibility="{Binding PinVisibility}" Foreground="{ThemeResource AppAccentBrush}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                        </Grid>
+                                    </Flyout>
+                                </FlyoutBase.AttachedFlyout>
+                            </Button>
+                            <Button x:Name="SaveStateBtn" Style="{StaticResource HeaderAction}"
+                                    Width="76" Padding="2,0"
+                                    ToolTipService.ToolTip="Save now (Ctrl+S)" AutomationProperties.Name="Save">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <FontIcon x:Name="SaveStateCheck" Glyph="&#xe5ca;" FontSize="14"
+                                              Foreground="{ThemeResource AppSuccessBrush}" VerticalAlignment="Center" />
+                                    <Ellipse x:Name="SaveStateDot" Width="6" Height="6"
+                                             Fill="{ThemeResource AppAccentBrush}" Visibility="Collapsed"
+                                             VerticalAlignment="Center" />
+                                    <TextBlock x:Name="SaveStateText" Text="Saved"
+                                               FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <StackPanel x:Name="HistoryControls" Orientation="Horizontal" Spacing="4">
+                                <Border Style="{StaticResource TopBarDividerStyle}" />
+                                <Button x:Name="UndoBtn" Style="{StaticResource HeaderIcon}"
+                                        ToolTipService.ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" IsEnabled="False">
+                                    <FontIcon Glyph="&#xe166;" FontSize="20" />
+                                </Button>
+                                <Button x:Name="RedoBtn" Style="{StaticResource HeaderIcon}"
+                                        ToolTipService.ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo" IsEnabled="False">
+                                    <FontIcon Glyph="&#xe15a;" FontSize="20" />
+                                </Button>
                             </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="ToolbarSecondary" Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                    VerticalAlignment="Center">
+                            <Button x:Name="StudyBtn" Style="{StaticResource HeaderAction}"
+                                    ToolTipService.ToolTip="Study" AutomationProperties.Name="Study">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <FontIcon Glyph="&#xE80C;" FontSize="19" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="StudyLabel" Text="Study" FontSize="14" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Button.Flyout>
+                                    <MenuFlyout x:Name="StudyMenu" Placement="Bottom" ShouldConstrainToRootBounds="True">
+                                        <MenuFlyoutItem x:Name="StudyTapeItem" Text="Cover answers with tape">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE145;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="StudyQuizItem" Text="Quiz me" KeyboardAcceleratorTextOverride="F6">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe80c;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="StudyCardsItem" Text="Flashcards">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41d;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator x:Name="StudyMissedSep" />
+                                        <MenuFlyoutItem x:Name="StudyMissedItem" Text="Quiz only the missed">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe042;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="StudyResetItem" Text="Clear missed marks" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Border x:Name="AiShell">
+                                <FlyoutBase.AttachedFlyout>
+                                    <MenuFlyout x:Name="AiMenu" Placement="Bottom" ShouldConstrainToRootBounds="True">
+                                        <MenuFlyoutItem x:Name="AiAskItem" Text="Ask your notes" KeyboardAcceleratorTextOverride="Ctrl+J">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8af;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="AiExplainItem" Text="Explain a part">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe0f0;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="AiCheckItem" Text="Check my work">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf0c5;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="AiTableItem" Text="Make a table">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf191;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem x:Name="AiCardsItem" Text="Study cards">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41d;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="AiSummaryItem" Text="Summary page">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf071;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem x:Name="AiSettingsItem" Text="AI settings">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8b8;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </FlyoutBase.AttachedFlyout>
+                                <Button x:Name="AiBtn" Style="{StaticResource HeaderAction}"
+                                        ToolTipService.ToolTip="Ask your notes" AutomationProperties.Name="AI">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <FontIcon Glyph="&#xE65F;" FontSize="19" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="AILabel" Text="AI" FontSize="14" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </Border>
+                            <Border CornerRadius="8" Background="{ThemeResource SidebarHoverBrush}">
+                                <Button x:Name="ShareBtn" Style="{StaticResource HeaderAction}"
+                                        ToolTipService.ToolTip="Share, move or export" AutomationProperties.Name="Share">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <FontIcon Glyph="&#xE80D;" FontSize="19" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="ShareLabel" Text="Share" FontSize="14" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="Bottom" ShouldConstrainToRootBounds="True">
+                                            <MenuFlyoutItem x:Name="SharePdfItem" Text="Share as PDF">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe415;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="SharePagePngItem" Text="Share this page as an image">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3f4;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="ShareAllPngItem" Text="Share all pages as images">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe413;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem x:Name="MoveToFolderItem" Text="Move to folder…">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe2c8;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="ExportBtn" Text="Export to a file…">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf3b2;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="VersionsBtn" Text="Earlier versions…">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe889;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Border>
+                            <Button x:Name="ViewMenuBtn" Style="{StaticResource HeaderIcon}"
+                                    ToolTipService.ToolTip="Note options" AutomationProperties.Name="Note options">
+                                <FontIcon Glyph="&#xE5D3;" FontSize="21" />
+                                <FlyoutBase.AttachedFlyout>
+                                    <Flyout x:Name="StickersFlyout" Placement="Bottom" ShouldConstrainToRootBounds="True"
+                                            FlyoutPresenterStyle="{StaticResource GlassFlyoutPresenterStyle}">
+                                        <StackPanel Width="344" Spacing="10">
+                                            <TextBlock Text="Stickers" Style="{StaticResource FlyoutHeaderStyle}" />
+                                            <TextBlock x:Name="StickersEmptyText" TextWrapping="Wrap"
+                                                       FontSize="{StaticResource FontSizeCaption}"
+                                                       Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                                       Text="No stickers yet. Select something with the lasso, then tap Save as sticker in the selection bar." />
+                                            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                                                <VariableSizedWrapGrid x:Name="StickersGrid" Orientation="Horizontal"
+                                                                       ItemWidth="108" ItemHeight="112" />
+                                            </ScrollViewer>
+                                            <TextBlock x:Name="StickersHintText" TextWrapping="Wrap"
+                                                       FontSize="{StaticResource FontSizeCaption}"
+                                                       Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                                       Text="Tap to add to this page. Right-click to rename or delete." />
+                                        </StackPanel>
+                                    </Flyout>
+                                </FlyoutBase.AttachedFlyout>
+                                <Button.Flyout>
+                                    <MenuFlyout x:Name="ViewMenu" Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True">
+                                        <MenuFlyoutItem x:Name="RenameItem" Text="Rename note">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE3C9;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="FindItem" Text="Find text" KeyboardAcceleratorTextOverride="Ctrl+F">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8b6;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="ScreenshotItem" Text="Take screenshot">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3b0;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSubItem x:Name="AddMenuShell" Text="Add to note">
+                                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE145;" /></MenuFlyoutSubItem.Icon>
+                                            <MenuFlyoutItem x:Name="AddPageBtn" Text="Blank page">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe145;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="AddPdfPagesBtn" Text="Pages from a PDF…">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe415;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutSeparator x:Name="AddMenuSep" />
+                                            <MenuFlyoutItem x:Name="StickersItem" Text="Sticker…">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe707;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="TemplateBtn" Text="Page template…">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf79d;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyoutSubItem>
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem x:Name="PagePanelItem" Text="Page sorter">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8ef;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSubItem x:Name="SideBySideSubItem" Text="Side by side">
+                                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xe949;" /></MenuFlyoutSubItem.Icon>
+                                        </MenuFlyoutSubItem>
+                                        <MenuFlyoutSubItem Text="Zoom">
+                                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8FF;" /></MenuFlyoutSubItem.Icon>
+                                            <MenuFlyoutItem x:Name="ZoomLevelItem" Text="Zoom 100%" IsEnabled="False" />
+                                            <MenuFlyoutItem x:Name="ZoomInItem" Text="Zoom in" KeyboardAcceleratorTextOverride="Ctrl+=">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8ff;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="ZoomOutItem" Text="Zoom out" KeyboardAcceleratorTextOverride="Ctrl+-">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe900;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="ZoomActualItem" Text="Actual size (100%)" KeyboardAcceleratorTextOverride="Ctrl+0" />
+                                            <MenuFlyoutItem x:Name="ZoomFitWidthItem" Text="Fit width" KeyboardAcceleratorTextOverride="Ctrl+9">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf396;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem x:Name="ZoomFitPageItem" Text="Fit page" KeyboardAcceleratorTextOverride="Ctrl+8">
+                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xea10;" /></MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <ToggleMenuFlyoutItem x:Name="ZoomLockItem" Text="Lock zoom" />
+                                        </MenuFlyoutSubItem>
+                                        <MenuFlyoutItem x:Name="FocusItem" Text="Focus mode">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE5D0;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator x:Name="PresentSep" />
+                                        <MenuFlyoutItem x:Name="PresentItem" Text="Present" KeyboardAcceleratorTextOverride="F5">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41b;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator x:Name="FoldedToolsSep" Visibility="Collapsed" />
+                                        <MenuFlyoutItem x:Name="FoldedUndoItem" Text="Undo" Visibility="Collapsed">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE166;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="FoldedRedoItem" Text="Redo" Visibility="Collapsed">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE15A;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="FoldedStudyItem" Text="Study" Visibility="Collapsed">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE80C;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="FoldedAiItem" Text="AI" Visibility="Collapsed">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE65F;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="SaveNowItem" Text="Save now" Visibility="Collapsed">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE161;" /></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel x:Name="PageControls" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Orientation="Horizontal" Spacing="2">
+                        <Border VerticalAlignment="Center">
+                            <FlyoutBase.AttachedFlyout>
+                                <Flyout x:Name="GoToPageFlyout" Placement="Bottom" ShouldConstrainToRootBounds="True"
+                                        FlyoutPresenterStyle="{StaticResource ColorFlyoutPresenterStyle}">
+                                    <!-- Just the number to type over and the total; Enter goes. -->
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <!-- Wrap keeps the clear button from showing. -->
+                                        <TextBox x:Name="GoToPageBox" AutomationProperties.Name="Page number"
+                                                 Width="56" MinWidth="0" MinHeight="0" Height="32" Padding="4,4,4,0"
+                                                 FontSize="{StaticResource FontSizeSubheading}" FontWeight="SemiBold"
+                                                 TextAlignment="Center" TextWrapping="Wrap" MaxLength="5"
+                                                 InputScope="Number" CornerRadius="8" BorderThickness="0"
+                                                 SelectionHighlightColor="{ThemeResource AppAccentBrush}">
+                                            <TextBox.Resources>
+                                                <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                            </TextBox.Resources>
+                                        </TextBox>
+                                        <TextBlock x:Name="GoToPageCount" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                   FontSize="{StaticResource FontSizeSecondary}"
+                                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Flyout>
+                            </FlyoutBase.AttachedFlyout>
+                            <Button x:Name="TopBarPageBtn" Style="{StaticResource HeaderAction}" Padding="10,0"
+                                    ToolTipService.ToolTip="Go to page (Ctrl+G)" AutomationProperties.Name="Go to page">
+                                <Grid>
+                                    <!-- Reserve enough digits so that scrolling does not shift the zoom buttons. -->
+                                    <TextBlock Opacity="0" FontSize="14" Typography.NumeralAlignment="Tabular"
+                                               AutomationProperties.AccessibilityView="Raw">Page <Run x:Name="TopBarPageRoom" Text="1" /><Run x:Name="TopBarCountRoom" Text=" of 1" /></TextBlock>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="14" Typography.NumeralAlignment="Tabular">Page <Run x:Name="TopBarPageText" Text="1" /><Run x:Name="TopBarPageCount" Text=" of 1" /></TextBlock>
+                                </Grid>
+                            </Button>
+                        </Border>
+                        <Border Style="{StaticResource TopBarDividerStyle}" />
+                        <Button x:Name="HeaderZoomOut" Style="{StaticResource HeaderIcon}"
+                                AutomationProperties.Name="Zoom out" ToolTipService.ToolTip="Zoom out (Ctrl+-)">
+                            <FontIcon Glyph="&#xE15B;" FontSize="19" />
+                        </Button>
+                        <Button x:Name="HeaderZoomReset" Style="{StaticResource HeaderAction}" MinWidth="58" Padding="4,0"
+                                AutomationProperties.Name="Actual size">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <FontIcon x:Name="ZoomLockIcon" Glyph="&#xE897;" FontSize="13" Visibility="Collapsed" />
+                                <TextBlock x:Name="HeaderZoomLabel" Text="100%" FontSize="14" FontWeight="SemiBold"
+                                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="HeaderZoomIn" Style="{StaticResource HeaderIcon}"
+                                AutomationProperties.Name="Zoom in" ToolTipService.ToolTip="Zoom in (Ctrl+=)">
+                            <FontIcon Glyph="&#xE145;" FontSize="19" />
+                        </Button>
+                        <Border Style="{StaticResource TopBarDividerStyle}" />
+                        <Button x:Name="FocusBtn" Style="{StaticResource HeaderIcon}"
+                                AutomationProperties.Name="Focus mode" ToolTipService.ToolTip="Focus mode">
+                            <FontIcon Glyph="&#xE5D0;" FontSize="19" />
                         </Button>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
-                <!-- Right: find · screenshot | view menu · add menu · study -->
-                <StackPanel x:Name="ToolbarSecondary" Grid.Column="2" Orientation="Horizontal" Spacing="4"
-                            Padding="0,0,16,0" VerticalAlignment="Center">
-                    <Button x:Name="SearchBtn" Style="{StaticResource TopBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Find text (Ctrl+F)" AutomationProperties.Name="Find text">
-                        <FontIcon Glyph="&#xe8b6;" FontSize="18" />
+                <!-- Multiple open notes keep native tab reordering and cross-window dragging. -->
+                <TabView x:Name="TabStrip" Grid.Row="1" Visibility="Collapsed"
+                         Padding="8,0,8,0" VerticalAlignment="Bottom"
+                         TabWidthMode="SizeToContent" CloseButtonOverlayMode="OnPointerOver"
+                         IsAddTabButtonVisible="False" CanReorderTabs="True" CanDragTabs="True" AllowDropTabs="True" />
+            <!-- Reserve space for Find, even when the drawing toolbar is at the top. -->
+            <Border x:Name="SearchPanel" Grid.Row="2" Visibility="Collapsed" Padding="12,5,12,6"
+                    BorderBrush="{ThemeResource AppChromeHairlineBrush}" BorderThickness="0,1,0,0">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="5" MaxWidth="570" HorizontalAlignment="Stretch">
+                    <Grid>
+                        <TextBox x:Name="SearchBox" PlaceholderText="Find in note" AutomationProperties.Name="Find in note"
+                                 VerticalAlignment="Center" CornerRadius="8" Padding="34,6,8,5" />
+                        <FontIcon Glyph="&#xE8B6;" FontFamily="{StaticResource MaterialIconsFamily}" FontSize="17"
+                                  Margin="10,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"
+                                  Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    </Grid>
+                    <TextBlock Grid.Column="1" x:Name="SearchCountLabel" VerticalAlignment="Center" MinWidth="64"
+                               TextAlignment="Center" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button Grid.Column="2" x:Name="SearchPrevBtn" Style="{StaticResource ToolButtonStyle}" Width="34" Height="34"
+                            ToolTipService.ToolTip="Previous match (Shift+Enter)" AutomationProperties.Name="Previous match" IsEnabled="False">
+                        <FontIcon Glyph="&#xE5CE;" FontSize="18" FontFamily="{StaticResource MaterialIconsFamily}" />
                     </Button>
-                    <Button x:Name="ScreenshotBtn" Style="{StaticResource TopBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Take screenshot" AutomationProperties.Name="Take screenshot">
-                        <FontIcon Glyph="&#xe3b0;" FontSize="18" />
+                    <Button Grid.Column="3" x:Name="SearchNextBtn" Style="{StaticResource ToolButtonStyle}" Width="34" Height="34"
+                            ToolTipService.ToolTip="Next match (Enter)" AutomationProperties.Name="Next match" IsEnabled="False">
+                        <FontIcon Glyph="&#xE5CF;" FontSize="18" FontFamily="{StaticResource MaterialIconsFamily}" />
                     </Button>
-                    <Border x:Name="RightToolsDivider" Style="{StaticResource TopBarDividerStyle}" />
-                    <!-- Current page; click to type a page number. -->
-                    <Border VerticalAlignment="Center">
-                        <FlyoutBase.AttachedFlyout>
-                            <Flyout x:Name="GoToPageFlyout" Placement="Bottom" ShouldConstrainToRootBounds="True"
-                                    FlyoutPresenterStyle="{StaticResource ColorFlyoutPresenterStyle}">
-                                <!-- Just the number to type over and the total; Enter goes. -->
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <!-- Wrap keeps the clear button from showing. -->
-                                    <TextBox x:Name="GoToPageBox" AutomationProperties.Name="Page number"
-                                             Width="56" MinWidth="0" MinHeight="0" Height="32" Padding="4,4,4,0"
-                                             FontSize="{StaticResource FontSizeSubheading}" FontWeight="SemiBold"
-                                             TextAlignment="Center" TextWrapping="Wrap" MaxLength="5"
-                                             InputScope="Number" CornerRadius="8" BorderThickness="0"
-                                             SelectionHighlightColor="{ThemeResource AppAccentBrush}">
-                                        <TextBox.Resources>
-                                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                                        </TextBox.Resources>
-                                    </TextBox>
-                                    <TextBlock x:Name="GoToPageCount" VerticalAlignment="Center" Margin="0,0,4,0"
-                                               FontSize="{StaticResource FontSizeSecondary}"
-                                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                </StackPanel>
-                            </Flyout>
-                        </FlyoutBase.AttachedFlyout>
-                        <!-- Just the number, with a small total: no outline, fill on hover. -->
-                        <Button x:Name="TopBarPageBtn" Style="{StaticResource TopBarIconButtonStyle}"
-                                Width="Auto" MinWidth="36" Padding="8,0"
-                                FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                ToolTipService.ToolTip="Go to page (Ctrl+G)"
-                                AutomationProperties.Name="Go to page">
-                            <Grid VerticalAlignment="Center">
-                                <!-- Invisible: holds room for the note's widest page number, so
-                                     the bar doesn't shift as the page changes. Tabular digits
-                                     are all equally wide. -->
-                                <TextBlock Opacity="0" Typography.NumeralAlignment="Tabular"
-                                           AutomationProperties.AccessibilityView="Raw"><Run x:Name="TopBarPageRoom" Text="0" FontSize="14" /><Run x:Name="TopBarCountRoom" Text=" /1" FontSize="11" /></TextBlock>
-                                <TextBlock HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"><Run x:Name="TopBarPageText" Text="1" FontSize="14" /><Run x:Name="TopBarPageCount" Text=" /1" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" /></TextBlock>
-                            </Grid>
-                        </Button>
-                    </Border>
-                    <!-- How you look at the note: pages, side by side, zoom, present. -->
-                    <Border Style="{StaticResource TopBarGroupStyle}" Margin="4,0,0,0">
-                        <Button x:Name="ViewMenuBtn" Style="{StaticResource TopBarAddButtonStyle}"
-                                Width="Auto" ToolTipService.ToolTip="Page sorter, side by side, zoom and present"
-                                AutomationProperties.Name="View">
-                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xe8ef;" FontSize="16" />
-                                <TextBlock Text="View" FontSize="13"
-                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                           VerticalAlignment="Center" />
-                                <FontIcon x:Name="ZoomLockIcon" Glyph="&#xe897;" FontSize="13" Visibility="Collapsed" />
-                                <FontIcon Glyph="&#xe5cf;" FontSize="11" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="ViewMenu" Placement="Bottom" ShouldConstrainToRootBounds="True">
-                                    <!-- Shown only when the window is too narrow for the
-                                         Find and Screenshot buttons in the bar. -->
-                                    <MenuFlyoutItem x:Name="FindItem" Text="Find text" KeyboardAcceleratorTextOverride="Ctrl+F" Visibility="Collapsed">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8b6;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="ScreenshotItem" Text="Take screenshot" Visibility="Collapsed">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3b0;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSeparator x:Name="FoldedToolsSep" Visibility="Collapsed" />
-                                    <MenuFlyoutItem x:Name="PagePanelItem" Text="Page sorter">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8ef;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSubItem x:Name="SideBySideSubItem" Text="Side by side">
-                                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xe949;" /></MenuFlyoutSubItem.Icon>
-                                    </MenuFlyoutSubItem>
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem x:Name="ZoomLevelItem" Text="Zoom 100%" IsEnabled="False" />
-                                    <MenuFlyoutItem x:Name="ZoomInItem" Text="Zoom in" KeyboardAcceleratorTextOverride="Ctrl+=">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8ff;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="ZoomOutItem" Text="Zoom out" KeyboardAcceleratorTextOverride="Ctrl+-">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe900;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="ZoomActualItem" Text="Actual size (100%)" KeyboardAcceleratorTextOverride="Ctrl+0" />
-                                    <MenuFlyoutItem x:Name="ZoomFitWidthItem" Text="Fit width" KeyboardAcceleratorTextOverride="Ctrl+9">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8d4;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="ZoomFitPageItem" Text="Fit page" KeyboardAcceleratorTextOverride="Ctrl+8">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe3c2;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <ToggleMenuFlyoutItem x:Name="ZoomLockItem" Text="Lock zoom" />
-                                    <MenuFlyoutSeparator x:Name="PresentSep" />
-                                    <MenuFlyoutItem x:Name="PresentItem" Text="Present" KeyboardAcceleratorTextOverride="F5">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41b;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Border>
-                    <!-- Invisible anchor: ApplyToolbarOrder re-inserts the reorderable
-                         action slots (Add menu) right after it. -->
-                    <Border x:Name="TopSep1" Width="0" Visibility="Collapsed" />
-                    <!-- Everything you put on a page. Stickers opens its picker from here. -->
-                    <Border x:Name="AddMenuShell" Style="{StaticResource TopBarGroupStyle}">
-                        <FlyoutBase.AttachedFlyout>
-                            <Flyout x:Name="StickersFlyout" Placement="Bottom" ShouldConstrainToRootBounds="True"
-                                    FlyoutPresenterStyle="{StaticResource GlassFlyoutPresenterStyle}">
-                                <StackPanel Width="344" Spacing="10">
-                                    <TextBlock Text="Stickers" Style="{StaticResource FlyoutHeaderStyle}" />
-                                    <TextBlock x:Name="StickersEmptyText" TextWrapping="Wrap"
-                                               FontSize="{StaticResource FontSizeCaption}"
-                                               Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                               Text="No stickers yet. Select something with the lasso, then tap Save as sticker in the selection bar." />
-                                    <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
-                                        <VariableSizedWrapGrid x:Name="StickersGrid" Orientation="Horizontal"
-                                                               ItemWidth="108" ItemHeight="112" />
-                                    </ScrollViewer>
-                                    <TextBlock x:Name="StickersHintText" TextWrapping="Wrap"
-                                               FontSize="{StaticResource FontSizeCaption}"
-                                               Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                               Text="Tap to add to this page. Right-click to rename or delete." />
-                                </StackPanel>
-                            </Flyout>
-                        </FlyoutBase.AttachedFlyout>
-                        <Button x:Name="AddMenuBtn" Style="{StaticResource TopBarAddButtonStyle}"
-                                Width="Auto" ToolTipService.ToolTip="Add pages, stickers and page templates" AutomationProperties.Name="Add pages, stickers and page templates">
-                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xe145;" FontSize="16" />
-                                <TextBlock Text="Add" FontSize="13"
-                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                           VerticalAlignment="Center" />
-                                <FontIcon Glyph="&#xe5cf;" FontSize="11" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout Placement="Bottom" ShouldConstrainToRootBounds="True">
-                                    <MenuFlyoutItem x:Name="AddPageBtn" Text="Blank page">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe145;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="AddPdfPagesBtn" Text="Pages from a PDF…">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe415;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSeparator x:Name="AddMenuSep" />
-                                    <MenuFlyoutItem x:Name="StickersItem" Text="Sticker…">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe707;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="TemplateBtn" Text="Page template…">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf79d;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Border>
-                    <!-- Study: quiz yourself on the tape strips. Shown once the note has tape. -->
-                    <Border x:Name="StudyShell" Style="{StaticResource TopBarGroupStyle}" Visibility="Collapsed">
-                        <Button x:Name="StudyBtn" Style="{StaticResource TopBarAddButtonStyle}"
-                                Width="Auto" ToolTipService.ToolTip="Study the tape strips in this note"
-                                AutomationProperties.Name="Study">
-                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xe80c;" FontSize="16" />
-                                <TextBlock Text="Study" FontSize="13"
-                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                           VerticalAlignment="Center" />
-                                <FontIcon Glyph="&#xe5cf;" FontSize="11" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="StudyMenu" Placement="Bottom" ShouldConstrainToRootBounds="True">
-                                    <MenuFlyoutItem x:Name="StudyQuizItem" Text="Quiz me" KeyboardAcceleratorTextOverride="F6">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe80c;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="StudyCardsItem" Text="Flashcards">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41d;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutSeparator x:Name="StudyMissedSep" />
-                                    <MenuFlyoutItem x:Name="StudyMissedItem" Text="Quiz only the missed">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe042;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="StudyResetItem" Text="Clear missed marks" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Border>
+                    <Button Grid.Column="4" x:Name="SearchCloseBtn" Style="{StaticResource ToolButtonStyle}" Width="34" Height="34"
+                            ToolTipService.ToolTip="Close (Esc)" AutomationProperties.Name="Close">
+                        <FontIcon Glyph="&#xE5CD;" FontSize="18" FontFamily="{StaticResource MaterialIconsFamily}" />
+                    </Button>
+                </Grid>
+            </Border>
+            </Grid>
+        </Border>
 
-                    <!-- AI: opens the menu, or the connect dialog until a service
-                         is connected. Hidden when AI is off in Settings. -->
-                    <Border x:Name="AiShell" Style="{StaticResource TopBarGroupStyle}">
-                        <FlyoutBase.AttachedFlyout>
-                            <MenuFlyout x:Name="AiMenu" Placement="Bottom" ShouldConstrainToRootBounds="True">
-                                <MenuFlyoutItem x:Name="AiAskItem" Text="Ask your notes" KeyboardAcceleratorTextOverride="Ctrl+J">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8af;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="AiExplainItem" Text="Explain a part">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe0f0;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="AiCheckItem" Text="Check my work">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf0c5;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="AiTableItem" Text="Make a table">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf191;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem x:Name="AiCardsItem" Text="Study cards">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe41d;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="AiSummaryItem" Text="Summary page">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xf071;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem x:Name="AiSettingsItem" Text="AI settings">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe8b8;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                            </MenuFlyout>
-                        </FlyoutBase.AttachedFlyout>
-                        <Button x:Name="AiBtn" Style="{StaticResource TopBarAddButtonStyle}"
-                                Width="Auto" ToolTipService.ToolTip="Ask, explain, check and study with AI"
-                                AutomationProperties.Name="AI">
-                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xe65f;" FontSize="16" />
-                                <TextBlock Text="AI" FontSize="13"
-                                           FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                           VerticalAlignment="Center" />
-                                <FontIcon Glyph="&#xe5cf;" FontSize="11" />
-                            </StackPanel>
-                        </Button>
-                    </Border>
-                </StackPanel>
-            </Grid>
-            <!-- Open notes as tabs; always shown, with + to open another note. -->
-            <TabView x:Name="TabStrip" Grid.Row="1" Visibility="Collapsed"
-                     Padding="8,0,8,0" VerticalAlignment="Bottom"
-                     TabWidthMode="SizeToContent" CloseButtonOverlayMode="OnPointerOver"
-                     IsAddTabButtonVisible="False" CanReorderTabs="True" CanDragTabs="True" AllowDropTabs="True">
-                <TabView.TabStripFooter>
-                    <Button x:Name="TabAddBtn" Style="{StaticResource TopBarButtonStyle}"
-                            Width="32" Height="30" Margin="4,0,0,0"
-                            ToolTipService.ToolTip="Open another note in a new tab (Ctrl+T)"
-                            AutomationProperties.Name="New tab">
-                        <FontIcon Glyph="&#xe145;" FontSize="16" />
-                        <Button.Flyout>
-                            <MenuFlyout x:Name="TabAddFlyout" Placement="Bottom" ShouldConstrainToRootBounds="True" />
-                        </Button.Flyout>
-                    </Button>
-                </TabView.TabStripFooter>
-            </TabView>
-            </Grid>
+        <Border x:Name="ExitFocusHost" Grid.Row="1" Grid.ColumnSpan="3" Canvas.ZIndex="11"
+                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Visibility="Collapsed"
+                Background="{ThemeResource AppToolbarBrush}" CornerRadius="10"
+                BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1">
+            <Button x:Name="ExitFocusBtn" Style="{StaticResource TopBarIconButtonStyle}"
+                    AutomationProperties.Name="Exit focus mode" ToolTipService.ToolTip="Exit focus mode (Esc)">
+                <FontIcon Glyph="&#xE5D1;" FontSize="19" />
+            </Button>
         </Border>
 
         <!-- Study bar: shown while quizzing yourself on the note's tape strips.
@@ -1439,7 +1431,7 @@
                         <Button x:Name="ShotInsertBtn" Style="{StaticResource ShotActionButtonStyle}"
                                 ToolTipService.ToolTip="Insert into this note" AutomationProperties.Name="Insert into this note">
                             <StackPanel Orientation="Horizontal" Spacing="7">
-                                <FontIcon Glyph="&#xe439;" FontSize="16"/>
+                                <FontIcon Glyph="&#xe43e;" FontSize="16"/>
                                 <TextBlock Text="Insert" FontSize="13" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>

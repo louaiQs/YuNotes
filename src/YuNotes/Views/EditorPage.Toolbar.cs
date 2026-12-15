@@ -190,6 +190,7 @@ public sealed partial class EditorPage
         HighlighterIcon.FontSize = icon;
         EraserIcon.FontSize = icon;
         ShapeIcon.FontSize = icon;
+        AxesIcon.Width = AxesIcon.Height = Math.Round(icon * 0.82);
         SelectIcon.FontSize = icon;
 
         ScaleGroupButtons(btn, icon);
@@ -255,33 +256,6 @@ public sealed partial class EditorPage
             else ToolbarPrimary.Children.Insert(idx++, toolMap[key]);
         }
         UpdateGroupButtonsState(_selected);
-
-        // Reorderable action slots in ToolbarSecondary. The insert actions
-        // (blank page / PDF pages) live inside AddMenuBtn's menu, and the
-        // template and screenshot buttons have FIXED slots left of the page
-        // sorter (user request) — so only the Add menu itself is placed here.
-        // Saved "Template"/"Screenshot" entries in ToolbarActionOrder are ignored.
-        var actionMap = new Dictionary<string, UIElement>
-        {
-            ["Add"] = AddMenuShell,
-        };
-        var defaultAction = new[] { "Add" };
-        var actionOrder = s.ToolbarActionOrder.Where(actionMap.ContainsKey)
-                          .Concat(defaultAction)
-                          .Distinct()
-                          .ToList();
-
-        foreach (var el in actionMap.Values) ToolbarSecondary.Children.Remove(el);
-        // Re-insert after TopSep1
-        int sep1Idx = -1;
-        for (int i = 0; i < ToolbarSecondary.Children.Count; i++)
-            if (ToolbarSecondary.Children[i] == TopSep1) { sep1Idx = i; break; }
-        if (sep1Idx >= 0)
-        {
-            int insertAt = sep1Idx + 1;
-            foreach (var key in actionOrder)
-                ToolbarSecondary.Children.Insert(insertAt++, actionMap[key]);
-        }
     }
 
     private void ApplyToolbarVisibility()
@@ -302,12 +276,8 @@ public sealed partial class EditorPage
         LaserGroup.Visibility     = Show("Laser");
         TapeGroup.Visibility      = Show("Tape");
 
-        // Title bar. The Add menu holds pages, sticker and template;
-        // hiding one hides its row, and the Add button only goes when all are
-        // hidden. Side by side and Present can be hidden too.
-        _screenshotEnabled = !IsHidden("Screenshot");
-        ScreenshotBtn.Visibility   = Show("Screenshot");
-        FitTopBar();   // re-applies the narrow-window folding on top of this
+        // The note options menu shares the toolbar visibility preferences.
+        ScreenshotItem.Visibility = Show("Screenshot");
         TemplateBtn.Visibility     = Show("Template");
         StickersItem.Visibility    = Show("Stickers");
         AddPageBtn.Visibility      = Show("AddPage");
@@ -452,11 +422,10 @@ public sealed partial class EditorPage
     // The main tool icon mirrors the currently chosen sub-option.
     private const string GlyphStylus            = "";
     private const string GlyphBrush             = "";
-    private const string GlyphEraserSize1       = "";
     private const string GlyphRectangle         = "";
     private const string GlyphCircle            = "";
     private const string GlyphDiagonalLine      = "";
-    private const string GlyphSignalCellularNull = "";
+    private const string GlyphTriangle          = "\uE86B";
     private const string GlyphLassoSelect       = "";
     private const string GlyphInkSelection      = "";
 
@@ -533,6 +502,27 @@ public sealed partial class EditorPage
         _previewRenderer.DrawStroke(ds, s);
     }
 
+    // Each PathIcon needs its own geometry. The font's chart glyph shows
+    // a trend line, while this tool draws two axes crossing at the origin.
+    private static PathGeometry CreateAxesGeometry()
+    {
+        var outline = new PathFigure { StartPoint = new(0, 9.3), IsClosed = true };
+        outline.Segments.Add(new PolyLineSegment
+        {
+            Points = new PointCollection
+            {
+                new(4.4, 9.3), new(4.4, 7.8), new(5.6, 7.8), new(5.6, 9.3),
+                new(9.3, 9.3), new(9.3, 2.7), new(6.9, 5.1), new(6, 4.2),
+                new(10, 0), new(14, 4.2), new(13.1, 5.1), new(10.7, 2.7),
+                new(10.7, 9.3), new(17.3, 9.3), new(14.9, 6.9), new(15.8, 6),
+                new(20, 10), new(15.8, 14), new(14.9, 13.1), new(17.3, 10.7),
+                new(10.7, 10.7), new(10.7, 14.4), new(12.2, 14.4), new(12.2, 15.6),
+                new(10.7, 15.6), new(10.7, 20), new(9.3, 20), new(9.3, 10.7), new(0, 10.7)
+            }
+        });
+        return new PathGeometry { Figures = { outline } };
+    }
+
     private void SyncShapeMenu()
     {
         ShapeRectItem.IsChecked     = _shapeKind == ShapeKind.Rectangle;
@@ -542,14 +532,17 @@ public sealed partial class EditorPage
         ShapeArrowItem.IsChecked    = _shapeKind == ShapeKind.Arrow;
         ShapeAxesItem.IsChecked     = _shapeKind == ShapeKind.Axes;
         ShapeGridItem.IsChecked     = _shapeKind == ShapeKind.Grid;
+        AxesIcon.Data ??= CreateAxesGeometry();
+        AxesPreview.Data ??= CreateAxesGeometry();
+        AxesIcon.Visibility = _shapeKind == ShapeKind.Axes ? Visibility.Visible : Visibility.Collapsed;
+        ShapeIcon.Visibility = _shapeKind == ShapeKind.Axes ? Visibility.Collapsed : Visibility.Visible;
         ShapeIcon.Glyph = _shapeKind switch
         {
             ShapeKind.Rectangle => GlyphRectangle,
             ShapeKind.Ellipse   => GlyphCircle,
             ShapeKind.Line      => GlyphDiagonalLine,
-            ShapeKind.Triangle  => GlyphSignalCellularNull,
+            ShapeKind.Triangle  => GlyphTriangle,
             ShapeKind.Arrow     => "",
-            ShapeKind.Axes      => "",
             ShapeKind.Grid      => "",
             _                   => GlyphRectangle,
         };

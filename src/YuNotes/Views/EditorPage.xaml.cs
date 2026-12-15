@@ -92,9 +92,9 @@ public sealed partial class EditorPage : Page
         // for it (text is written as real PDF text with embedded fonts).
         _ = Task.Run(Rendering.PdfFontResolver.EnsureIndexed);
         // GoBack reverses the drill-in animation the note was opened with.
-        BackBtn.Click += async (_, __) => { if (await ConfirmLeaveAsync()) MainWindow.GoBack(this); };
+        BackBtn.Click += async (_, __) => await ReturnToLibraryAsync();
         SaveStateBtn.Click += async (_, __) => await SaveAsync();
-        StickersItem.Click += (_, __) => FlyoutBase.ShowAttachedFlyout(AddMenuShell);
+        StickersItem.Click += (_, __) => StickersFlyout.ShowAt(ViewMenuBtn);
 
         UndoBtn.Click += (_, __) => DoUndo();
         RedoBtn.Click += (_, __) => DoRedo();
@@ -104,7 +104,6 @@ public sealed partial class EditorPage : Page
         ExportBtn.Click += async (_, __) => await ExportAsync();
         VersionsBtn.Click += async (_, __) => await ShowVersionsAsync();
         MoveToFolderItem.Click += async (_, __) => await MoveToFolderAsync();
-        ScreenshotBtn.Click += (_, __) => EnterScreenshotMode();
         ScreenshotOverlay.PointerPressed  += OnShotPointerPressed;
         ScreenshotOverlay.PointerMoved    += OnShotPointerMoved;
         ScreenshotOverlay.PointerReleased += OnShotPointerReleased;
@@ -242,7 +241,6 @@ public sealed partial class EditorPage : Page
 
         Canvas.ActivePageScrolled += (_, __) => { UpdatePagePanelHighlight(); ShowAskOrder(); SaveLastPage(); if (Canvas.HasSelection) PositionSelectionActions(); if (AreaActions.Visibility == Visibility.Visible) PositionAreaActions(); if (_presenting) UpdatePresentPageLabel(); };
 
-        SearchBtn.Click += (_, __) => OpenSearch();
         SearchCloseBtn.Click += (_, __) => CloseSearch();
         _searchDebounce = DispatcherQueue.CreateTimer();
         _searchDebounce.Interval = TimeSpan.FromMilliseconds(220);
@@ -251,7 +249,7 @@ public sealed partial class EditorPage : Page
         SearchBox.TextChanged += (_, __) => { _searchDebounce.Stop(); _searchDebounce.Start(); };
         SearchBox.KeyDown += (_, args) =>
         {
-            if (args.Key == Windows.System.VirtualKey.Escape) CloseSearch();
+            if (args.Key == Windows.System.VirtualKey.Escape) { CloseSearch(); args.Handled = true; }
             else if (args.Key == Windows.System.VirtualKey.Enter) { StepSearch(IsShiftDown() ? -1 : +1); args.Handled = true; }
         };
         SearchPrevBtn.Click += (_, __) => StepSearch(-1);
@@ -281,7 +279,7 @@ public sealed partial class EditorPage : Page
         foreach (var a in KeyboardAccelerators) a.Invoked += OnAccelerator;
         InitZoomMenu();   // after: its shortcuts have their own handlers
         InitGoToPage();
-        InitTopBarFit();
+        InitEditorHeader();
         InitStudy();
         InitAi();
 
@@ -348,8 +346,8 @@ public sealed partial class EditorPage : Page
         Loaded += (_, __) =>
         {
             MainWindow.SetDragRegion(TopBarDragRegion);
-            TopBarGrid.Padding = new Thickness(6, 2, 6 + MainWindow.CaptionButtonInset(this), 2);
-            UpdateTitlePassthrough();
+            FitTopBar();
+            UpdateControlsPassthrough();
         };
         Unloaded += (_, __) => SetTitlePassthrough(null);
 
@@ -359,12 +357,10 @@ public sealed partial class EditorPage : Page
         Loaded += (_, __) => { if (MainWindow.Of(this) is { } w) { w.Activated -= OnWindowActivated; w.Activated += OnWindowActivated; } };
         Unloaded += (_, __) => { if (MainWindow.Of(this) is { } w) w.Activated -= OnWindowActivated; };
 
-        // Click-to-rename title.
-        // The title moves (not just resizes) when toolbar buttons beside it
-        // show/hide, so track every layout pass; UpdateTitlePassthrough only
-        // touches the OS region when the bounds actually changed.
-        TopBarTitleHost.LayoutUpdated += (_, __) => UpdateTitlePassthrough();
-        TopBarTitleBtn.Click += (_, __) => BeginTitleEdit();
+        PageControls.LayoutUpdated += (_, __) => UpdateControlsPassthrough();
+        TopBarTitleBtn.Click += (_, __) => ShowNoteSwitcher();
+        RenameItem.Click += (_, __) => DispatcherQueue.TryEnqueue(BeginTitleEdit);
+        TabAddBtn.Click += async (_, __) => await CreateEditorNoteAsync();
         TopBarTitleBox.KeyDown += (_, e) =>
         {
             if (e.Key == VirtualKey.Enter) { e.Handled = true; _ = EndTitleEditAsync(commit: true); }
@@ -420,6 +416,7 @@ public sealed partial class EditorPage : Page
     {
         base.OnNavigatedFrom(e);
         SetWindowTitle("YuNotes");
+        ExitFocusMode();
         if (_presenting) ExitPresentation();
         ExitStudy();
         CloseAi();
@@ -520,18 +517,20 @@ public sealed partial class EditorPage : Page
         RunSearch();
     }
 
-    // ── Click-to-rename title ─────────────────────────────────────────────────
-
-    // The top bar's center column is the window drag region (SetTitleBar), which
-    // swallows all input. Carve the title out as a passthrough rect so it gets
-    // clicks; re-run whenever its bounds can change.
-    private void UpdateTitlePassthrough()
+    // Windows owns hit testing in the draggable gap between the two action groups.
+    // Exclude the page and zoom buttons only while they share that row.
+    private void UpdateControlsPassthrough()
     {
-        if (XamlRoot is null || TopBarTitleHost.ActualWidth <= 0) return;
+        if (!IsLoaded || XamlRoot is null) return;
+        if (Grid.GetRow(PageControls) != 0 || TopBar.Visibility != Visibility.Visible || PageControls.ActualWidth <= 0)
+        {
+            if (_titlePassthrough != null) SetTitlePassthrough(null);
+            return;
+        }
         try
         {
-            var b = TopBarTitleHost.TransformToVisual(null)
-                .TransformBounds(new Windows.Foundation.Rect(0, 0, TopBarTitleHost.ActualWidth, TopBarTitleHost.ActualHeight));
+            var b = PageControls.TransformToVisual(null)
+                .TransformBounds(new Windows.Foundation.Rect(0, 0, PageControls.ActualWidth, PageControls.ActualHeight));
             double s = XamlRoot.RasterizationScale;
             var r = new Windows.Graphics.RectInt32(
                 (int)Math.Floor(b.X * s), (int)Math.Floor(b.Y * s),
@@ -540,7 +539,7 @@ public sealed partial class EditorPage : Page
                 && last.Width == r.Width && last.Height == r.Height) return;
             SetTitlePassthrough(r);
         }
-        catch (Exception ex) { App.LogError(ex, "UpdateTitlePassthrough"); }
+        catch (Exception ex) { App.LogError(ex, "UpdateControlsPassthrough"); }
     }
 
     private Windows.Graphics.RectInt32? _titlePassthrough;
@@ -552,7 +551,7 @@ public sealed partial class EditorPage : Page
     {
         try
         {
-            MainWindow.SetTitleBarPassthrough(this, 
+            MainWindow.SetTitleBarPassthrough(this,
                 rect is { } r ? new[] { r } : Array.Empty<Windows.Graphics.RectInt32>());
             // Cache only on success so a failed attempt is retried on the next
             // layout pass instead of being treated as applied.
@@ -563,7 +562,7 @@ public sealed partial class EditorPage : Page
             // Clearing on Unloaded can run after the window is gone (app closing):
             // nothing to clear then, so stay quiet.
             if (rect is null) return;
-            // UpdateTitlePassthrough runs on every layout pass — log once, not per frame.
+            // UpdateControlsPassthrough runs on every layout pass — log once, not per frame.
             if (!_titlePassthroughErrorLogged) App.LogError(ex, "SetTitlePassthrough");
             _titlePassthroughErrorLogged = true;
         }
@@ -606,7 +605,7 @@ public sealed partial class EditorPage : Page
         while (_saving) await Task.Delay(100);
 
         _doc.Info.Title = title;
-        TopBarTitle.Text = title;
+        SetHeaderTitle(title);
 
         var oldPath = _doc.Info.FilePath;
         string? fileError = null;
@@ -729,7 +728,7 @@ public sealed partial class EditorPage : Page
         var fileName = System.IO.Path.GetFileName(d.Info.FilePath);
         if (string.IsNullOrEmpty(fileName)) fileName = d.Info.Title;
         SetWindowTitle($"YuNotes — {fileName}");
-        TopBarTitle.Text = d.Info.Title;
+        SetHeaderTitle(d.Info.Title);
         UpdateSaveStateUi();
         var settings = App.Services.Settings.Current;
         var renderer = new PageRenderer(App.Services.Templates);
@@ -881,7 +880,6 @@ public sealed partial class EditorPage : Page
     {
         UndoBtn.IsEnabled = App.Services.History.CanUndo;
         RedoBtn.IsEnabled = App.Services.History.CanRedo;
-        UpdateStudyButton();   // tape added or removed
         _historySteps++;
     }
 
@@ -903,68 +901,26 @@ public sealed partial class EditorPage : Page
     private void UpdateSaveStateUi()
     {
         if (SaveStateText is null) return;
-        var muted = (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
-        var success = (Brush)Application.Current.Resources["AppSuccessBrush"];
         if (_saving)
         {
             SaveStateText.Text = "Saving…";
-            SaveStateText.Foreground = muted;
             SaveStateCheck.Visibility = Visibility.Collapsed;
             SaveStateDot.Visibility = Visibility.Collapsed;
         }
         else if (_doc?.IsDirty == true)
         {
             SaveStateText.Text = "Unsaved";
-            SaveStateText.Foreground = muted;
             SaveStateCheck.Visibility = Visibility.Collapsed;
             SaveStateDot.Visibility = Visibility.Visible;
         }
         else
         {
             SaveStateText.Text = "Saved";
-            SaveStateText.Foreground = success;
             SaveStateCheck.Visibility = Visibility.Visible;
             SaveStateDot.Visibility = Visibility.Collapsed;
         }
 
-        // Only show the state while something is happening: "Saving…" and
-        // "Unsaved" stay up, "Saved" shows for a moment after a save and then
-        // fades, leaving just the title. A clean note that was never shown as
-        // unsaved (just opened) shows nothing at all.
-        bool clean = !_saving && _doc?.IsDirty != true;
-        _saveStateHideTimer?.Stop();
-        if (!clean)
-        {
-            SaveStateBtn.Visibility = Visibility.Visible;
-            SaveStateBtn.Opacity = 1;
-        }
-        else if (SaveStateBtn.Visibility == Visibility.Visible && SaveStateBtn.Opacity > 0)
-        {
-            _saveStateHideTimer ??= CreateSaveStateHideTimer();
-            _saveStateHideTimer.Start();
-        }
-    }
-
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _saveStateHideTimer;
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateSaveStateHideTimer()
-    {
-        var t = DispatcherQueue.CreateTimer();
-        t.Interval = TimeSpan.FromSeconds(1.8);
-        t.IsRepeating = false;
-        t.Tick += (_, __) =>
-        {
-            if (_saving || _doc?.IsDirty == true) return;
-            SaveStateBtn.Opacity = 0;   // OpacityTransition fades it
-            var collapse = DispatcherQueue.CreateTimer();
-            collapse.Interval = TimeSpan.FromMilliseconds(320);
-            collapse.IsRepeating = false;
-            collapse.Tick += (_, __) =>
-            {
-                if (!_saving && _doc?.IsDirty != true) SaveStateBtn.Visibility = Visibility.Collapsed;
-            };
-            collapse.Start();
-        };
-        return t;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SaveStateBtn, $"Save now, {SaveStateText.Text}");
     }
 
     private void OnAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -980,6 +936,11 @@ public sealed partial class EditorPage : Page
             args.Handled = true;
             return;
         }
+        // Editing text in the header must leave canvas content untouched.
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox field &&
+            (field == SearchBox || field == TabSearch || field == TopBarTitleBox) &&
+            sender.Key is VirtualKey.Delete or VirtualKey.Back or VirtualKey.D or VirtualKey.C or
+                          VirtualKey.V or VirtualKey.Z or VirtualKey.Y) return;
         switch (sender.Key)
         {
             case VirtualKey.Delete:
@@ -998,6 +959,9 @@ public sealed partial class EditorPage : Page
                 if (_presenting) ExitPresentation(); else EnterPresentation();
                 args.Handled = true; break;
             case VirtualKey.Escape:
+                if (_focusMode && Canvas.Context.EditingTextId is null) { ExitFocusMode(); args.Handled = true; break; }
+                if (TabAddFlyout.IsOpen) { TabAddFlyout.Hide(); args.Handled = true; break; }
+                if (SearchPanel.Visibility == Visibility.Visible) { CloseSearch(); args.Handled = true; break; }
                 if (_presenting) { ExitPresentation(); args.Handled = true; break; }
                 if (_studying && Canvas.Context.EditingTextId is null) { ExitStudy(); args.Handled = true; break; }
                 Canvas.ClearSelectionArea();

@@ -125,18 +125,16 @@ public sealed partial class SettingsPage
             OnChanged(strip);
         };
 
-        var ink = (Brush)Application.Current.Resources["AppTextPrimaryBrush"];
         BuildWidthChoice(PenWidthChoice, PenWidths, 1, 40, 0.5,
-            w => new Polyline { Points = Squiggle(28, 14), Stroke = ink, StrokeThickness = w,
+            w => new Polyline { Points = Squiggle(28, 14), StrokeThickness = w,
                                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round },
             v => App.Services.Settings.Current.DefaultPenWidth = v);
         var marker = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB0, 0xFF, 0xD5, 0x3B));
         BuildWidthChoice(HighWidthChoice, HighlighterWidths, 2, 60, 1,
             w => new Rectangle { Width = 26, Height = Math.Min(24, w * 0.65), Fill = marker, RadiusX = 2, RadiusY = 2 },
             v => App.Services.Settings.Current.DefaultHighlighterWidth = v);
-        var rim = (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
         BuildWidthChoice(EraserWidthChoice, EraserWidths, 2, 80, 1,
-            w => new Ellipse { Width = Math.Min(26, w * 0.6), Height = Math.Min(26, w * 0.6), Stroke = rim, StrokeThickness = 1.5 },
+            w => new Ellipse { Width = Math.Min(26, w * 0.6), Height = Math.Min(26, w * 0.6), StrokeThickness = 1.5 },
             v => App.Services.Settings.Current.DefaultEraserWidth = v);
     }
 
@@ -146,7 +144,15 @@ public sealed partial class SettingsPage
                                   Func<float, FrameworkElement> preview, Action<float> set)
     {
         foreach (var w in presets)
-            strip.Add($"{w:0.#} px", preview(w));
+        {
+            var sample = preview(w);
+            strip.Add($"{w:0.#} px", sample);
+            if (sample is Polyline or Ellipse)
+                sample.SetBinding(Shape.StrokeProperty, new Microsoft.UI.Xaml.Data.Binding
+                {
+                    Source = strip.ButtonAt(strip.Count - 1), Path = new PropertyPath("Foreground")
+                });
+        }
         int custom = presets.Length;
         strip.Add("Custom", new TextBlock { Text = "Custom", FontSize = 12 }, minWidth: 64);
 
@@ -234,7 +240,7 @@ public sealed partial class SettingsPage
         SmoothingPreview.Children.Add(new Polyline
         {
             Points = pts,
-            Stroke = (Brush)Application.Current.Resources["AppTextPrimaryBrush"],
+            Stroke = ThemeBrushes.Brush(ActualTheme, "AppTextPrimaryBrush"),
             StrokeThickness = 1.6,
             StrokeLineJoin = PenLineJoin.Round,
         });
@@ -291,7 +297,6 @@ public sealed partial class SettingsPage
     {
         var s = App.Services.Settings.Current;
         var list = isPen ? s.PenPresetColors : s.HighlighterPresetColors;
-        var res = Application.Current.Resources;
         panel.Children.Clear();
 
         for (int i = 0; i < list.Count; i++)
@@ -307,7 +312,7 @@ public sealed partial class SettingsPage
                 VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(ColorPickerControl.ParseHex(list[i])),
                 BorderThickness = new Thickness(1.5),
-                BorderBrush = (Brush)res["AppBorderBrush"]
+                BorderBrush = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush")
             };
             ToolTipService.SetToolTip(circle, "Edit color");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(circle, "Edit color");
@@ -339,10 +344,10 @@ public sealed partial class SettingsPage
                 CornerRadius = new CornerRadius(8),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                Background = (Brush)res["AppSurfaceBrush"],
-                BorderBrush = (Brush)res["AppBorderBrush"],
+                Background = ThemeBrushes.Brush(ActualTheme, "AppSurfaceBrush"),
+                BorderBrush = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"),
                 BorderThickness = new Thickness(1),
-                Content = new FontIcon { Glyph = "", FontSize = 8 }
+                Content = new FontIcon { Glyph = "\uE5CD", FontSize = 13 }
             };
             ToolTipService.SetToolTip(del, "Remove color");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(del, "Remove color");
@@ -363,9 +368,9 @@ public sealed partial class SettingsPage
             Width = 36, Height = 36,
             CornerRadius = new CornerRadius(18),
             Padding = new Thickness(0),
-            Background = (Brush)res["AppSurfaceVariantBrush"],
+            Background = ThemeBrushes.Brush(ActualTheme, "AppSurfaceVariantBrush"),
             BorderThickness = new Thickness(1),
-            BorderBrush = (Brush)res["AppBorderBrush"],
+            BorderBrush = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"),
             Content = new FontIcon { Glyph = "", FontSize = 14 },
             VerticalAlignment = VerticalAlignment.Center
         };

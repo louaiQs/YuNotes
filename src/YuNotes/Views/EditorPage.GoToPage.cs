@@ -20,7 +20,7 @@ public sealed partial class EditorPage
         Canvas.PageInViewChanged += (index, count) =>
         {
             TopBarPageText.Text = $"{index + 1}";
-            string total = $" /{count}";
+            string total = $" of {count}";
             if (TopBarPageCount.Text == total) return;
             TopBarPageCount.Text = TopBarCountRoom.Text = total;
             TopBarPageRoom.Text = new string('0', count.ToString(CultureInfo.InvariantCulture).Length);
@@ -53,6 +53,7 @@ public sealed partial class EditorPage
         a.Invoked += (_, e) =>
         {
             if (ScreenshotOverlay.Visibility == Visibility.Visible) return;
+            ExitFocusMode();
             ShowGoToPage(_presenting ? PresentPageBtn : TopBarPageBtn);
             e.Handled = true;
         };

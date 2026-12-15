@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Storage.Pickers;
+using YuNotes.Controls;
 using YuNotes.Models;
 
 namespace YuNotes.Views;
@@ -31,6 +32,7 @@ public sealed partial class HomePage
             SelectNav(NavSection.AllNotes);   // clicking the active tag clears it
             return;
         }
+        BeginSectionChange();
         _activeSection = NavSection.AllNotes;
         _selectedFolderPath = null;
         _activeTag = tag;
@@ -41,13 +43,12 @@ public sealed partial class HomePage
         Refresh();
     }
 
-    private bool IsLiveNotePath(string path)
+    internal static bool IsLiveNotePath(string path)
     {
         if (!File.Exists(path)) return false;
-        string trash = TrashFolder + Path.DirectorySeparatorChar;
-        string archive = ArchiveFolder + Path.DirectorySeparatorChar;
-        return !path.StartsWith(trash, StringComparison.OrdinalIgnoreCase)
-            && !path.StartsWith(archive, StringComparison.OrdinalIgnoreCase);
+        string root = App.Services.Settings.Current.DocumentsFolder;
+        return !Services.LibrarySearch.InFolder(path, Path.Combine(root, "_trash"))
+            && !Services.LibrarySearch.InFolder(path, Path.Combine(root, "_archive"));
     }
 
     private void RebuildTagList()
@@ -74,7 +75,7 @@ public sealed partial class HomePage
             {
                 Glyph = "", FontSize = 16,
                 FontFamily = (FontFamily)res["MaterialIconsFamily"],
-                Foreground = (Brush)res[active ? "AppAccentBrush" : "AppTextSecondaryBrush"],
+                Foreground = ThemeBrushes.Brush(ActualTheme, active ? "AppAccentBrush" : "AppTextSecondaryBrush"),
             });
             var name = new TextBlock
             {
@@ -87,7 +88,7 @@ public sealed partial class HomePage
             var num = new TextBlock
             {
                 Text = count.ToString(), FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)res["AppTextSecondaryBrush"],
+                Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush"),
             };
             Grid.SetColumn(num, 2);
             row.Children.Add(num);
@@ -100,7 +101,7 @@ public sealed partial class HomePage
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 7, 10, 7),
-                Background = active ? (Brush)res["SidebarSelectedBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = active ? ThemeBrushes.Brush(ActualTheme, "SidebarSelectedBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, $"Tag {tag}, {count} {(count == 1 ? "note" : "notes")}");
             ToolTipService.SetToolTip(btn, active ? "Show all notes" : $"Show notes tagged #{tag}");

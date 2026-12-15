@@ -35,6 +35,59 @@ public sealed class DocumentService
         return ReadSqliteInfo(path);
     }
 
+    // A .yunote title lives in SQLite. For a YuNotes PDF it is in the embedded
+    // SQLite document. Plain PDFs need only a filesystem rename.
+    internal static string RenameStoredNote(string path, string title)
+    {
+        var stem = string.Join("_", title.Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
+        if (stem.Length == 0) throw new ArgumentException("Choose a valid name.");
+        var directory = Path.GetDirectoryName(path)!;
+        string ext = Path.GetExtension(path);
+        string target = NoteTransfer.FreePath(Path.Combine(directory, stem + ext), path);
+        bool pdf = ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+        var container = new PdfContainerService();
+        byte[]? data = pdf ? container.ExtractData(path) : null;
+        string temp = Path.Combine(Path.GetTempPath(), $"yunotes-{Guid.NewGuid():N}.sqlite");
+        string staged = Path.Combine(directory, $".yunotes-rename-{Guid.NewGuid():N}.tmp");
+        bool moved = false;
+        try
+        {
+            if (data != null) File.WriteAllBytes(temp, data);
+            if (path != target) { File.Move(path, target); moved = true; }
+            if (!pdf || data != null)
+            {
+                using (var connection = OpenConn(pdf ? temp : target))
+                {
+                    EnsureSchema(connection);
+                    using var cmd = connection.CreateCommand();
+                    cmd.CommandText = "UPDATE document SET title=$title";
+                    cmd.Parameters.AddWithValue("$title", title);
+                    if (cmd.ExecuteNonQuery() == 0) throw new InvalidDataException("Missing document title.");
+                }
+                if (pdf)
+                {
+                    // Only swap the PDF after the embedded title is safely written.
+                    File.Copy(target, staged);
+                    if (!container.TryUpdateEmbeddedData(staged, File.ReadAllBytes(temp)))
+                        throw new IOException("Could not update the embedded note title.");
+                    File.Replace(staged, target, null);
+                }
+            }
+            return target;
+        }
+        catch
+        {
+            if (moved) File.Move(target, path);
+            throw;
+        }
+        finally
+        {
+            if (data != null)
+                foreach (var file in new[] { temp, staged, staged + ".yunotes-tmp" })
+                    try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
     private DocumentInfo ReadSqliteInfo(string path)
     {
         using var conn = OpenConn(path);
@@ -423,7 +476,7 @@ public sealed class DocumentService
         // Pooling=False: without it Microsoft.Data.Sqlite keeps the native handle
         // alive in a pool after Dispose, which blocks the very next File.ReadAllBytes /
         // File.Delete in the PDF container flow with a "used by another process" error.
-        var conn = new SqliteConnection($"Data Source={path};Pooling=False");
+        var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         conn.Open();
         return conn;
     }

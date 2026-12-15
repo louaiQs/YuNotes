@@ -25,6 +25,7 @@ internal sealed class CustomTemplateRow
     private readonly StackPanel _root = new() { Spacing = 6 };
     private readonly StackPanel _cards = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private readonly FrameworkElement _owner;
+    private readonly bool _compact;
     private readonly Func<ContentDialog?> _hostDialog;
     private readonly Brush _accent = (Brush)Application.Current.Resources["AppAccentBrush"];
     private readonly Brush _border = (Brush)Application.Current.Resources["AppBorderBrush"];
@@ -35,8 +36,9 @@ internal sealed class CustomTemplateRow
 
     // hostDialog: the open ContentDialog, which has to close while the file
     // picker and the name prompt show (one dialog at a time), then reopens.
-    public CustomTemplateRow(FrameworkElement owner, Func<ContentDialog?> hostDialog, string? selectedId = null)
+    public CustomTemplateRow(FrameworkElement owner, Func<ContentDialog?> hostDialog, string? selectedId = null, bool compact = false)
     {
+        _compact = compact;
         _owner = owner;
         _hostDialog = hostDialog;
         _root.Children.Add(new TextBlock { Text = "Your templates", FontSize = 13, Margin = new Thickness(0, 6, 0, 0) });
@@ -61,7 +63,8 @@ internal sealed class CustomTemplateRow
         _cards.Children.Clear();
         foreach (var t in TemplateLibrary.List())
             _cards.Children.Add(MakeCard(t));
-        _cards.Children.Add(MakeAddCard());
+        if (!_compact) _cards.Children.Add(MakeAddCard());
+        _root.Visibility = _cards.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         UpdateHighlight();
     }
 
@@ -111,15 +114,20 @@ internal sealed class CustomTemplateRow
         var btn = MakeButton(stack, null);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, "New template from an image or PDF");
         ToolTipService.SetToolTip(btn, "Make a template from an image or the first page of a PDF");
-        btn.Click += (_, __) =>
-        {
-            // The picker and name prompt need the host dialog out of the way
-            // (one ContentDialog at a time); its owner sees PendingAdd after
-            // ShowAsync returns, runs RunPendingAddAsync and shows it again.
-            PendingAdd = true;
-            _hostDialog()?.Hide();
-        };
+        btn.Click += (_, __) => Import();
         return btn;
+    }
+
+    public void Import()
+    {
+        PendingAdd = true;
+        _hostDialog()?.Hide();
+    }
+
+    public void SelectTemplate(CustomTemplate? template)
+    {
+        Current = template;
+        UpdateHighlight();
     }
 
     private Button MakeButton(UIElement content, CustomTemplate? tag) => new()

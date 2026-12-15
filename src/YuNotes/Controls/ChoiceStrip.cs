@@ -67,7 +67,7 @@ public sealed partial class ChoiceStrip : StackPanel
         set { _selected = value; Restyle(); }
     }
 
-    private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+    private Brush Res(string key) => ThemeBrushes.Brush(ActualTheme, key);
 
     private void Restyle()
     {

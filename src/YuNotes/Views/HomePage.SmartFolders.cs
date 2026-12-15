@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using YuNotes.Controls;
 using YuNotes.Models;
 
 namespace YuNotes.Views;
@@ -37,6 +38,7 @@ public sealed partial class HomePage
     private void SelectSmartFolder(SmartFolder f)
     {
         if (_activeSmartId == f.Id) { SelectNav(NavSection.AllNotes); return; }   // click again = leave
+        BeginSectionChange();
         _activeSection = NavSection.AllNotes;
         _selectedFolderPath = null;
         _activeTag = null;
@@ -66,7 +68,7 @@ public sealed partial class HomePage
             {
                 Glyph = "", FontSize = 16,
                 FontFamily = (FontFamily)res["MaterialIconsFamily"],
-                Foreground = (Brush)res[active ? "AppAccentBrush" : "AppTextSecondaryBrush"],
+                Foreground = ThemeBrushes.Brush(ActualTheme, active ? "AppAccentBrush" : "AppTextSecondaryBrush"),
             });
             var name = new TextBlock
             {
@@ -81,7 +83,7 @@ public sealed partial class HomePage
                 var num = new TextBlock
                 {
                     Text = c.ToString(), FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (Brush)res["AppTextSecondaryBrush"],
+                    Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush"),
                 };
                 Grid.SetColumn(num, 2);
                 row.Children.Add(num);
@@ -95,7 +97,7 @@ public sealed partial class HomePage
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 7, 10, 7),
-                Background = active ? (Brush)res["SidebarSelectedBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = active ? ThemeBrushes.Brush(ActualTheme, "SidebarSelectedBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn,
                 count is int n ? $"Smart folder {f.Name}, {n} {(n == 1 ? "note" : "notes")}" : $"Smart folder {f.Name}");
@@ -180,7 +182,7 @@ public sealed partial class HomePage
         };
         var titleBox = new TextBox { Header = "Title contains", PlaceholderText = "Any title", Text = existing?.TitleContains ?? "" };
         var pinned = new CheckBox { Content = "Pinned notes only", IsChecked = existing?.PinnedOnly == true };
-        var preview = new TextBlock { FontSize = 12, Foreground = (Brush)Application.Current.Resources["AppTextSecondaryBrush"], TextWrapping = TextWrapping.Wrap };
+        var preview = new TextBlock { FontSize = 12, Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush"), TextWrapping = TextWrapping.Wrap };
 
         SmartFolder Current() => new()
         {
@@ -223,7 +225,7 @@ public sealed partial class HomePage
             {
                 Text = "No tags yet. Tag notes on Home (Select, then Tags) to filter by them here.",
                 FontSize = 12, TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.Resources["AppTextSecondaryBrush"],
+                Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush"),
             });
         }
         panel.Children.Add(edited);

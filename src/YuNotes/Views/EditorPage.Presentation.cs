@@ -44,6 +44,7 @@ public sealed partial class EditorPage
         if (ScreenshotOverlay.Visibility == Visibility.Visible) ExitScreenshotMode();
         ExitStudy();
         CloseAi();
+        ExitFocusMode();
         _presenting = true;
         int page = Math.Max(0, Canvas.ActivePageIndex);
         _toolBeforePresent = _selected;

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -20,7 +19,7 @@ public sealed partial class EditorPage
         ZoomFitPageItem.Click  += (_, __) => Canvas.FitPage();
         ZoomLockItem.Click     += (_, __) => SetZoomLocked(ZoomLockItem.IsChecked);
 
-        Canvas.ZoomChanged += (_, factor) => ZoomLevelItem.Text = $"Zoom {factor * 100:0}%";
+        Canvas.ZoomChanged += (_, factor) => UpdateHeaderZoom(factor);
         SetZoomLocked(App.Services.Settings.Current.ZoomLocked, save: false);
 
         // Ctrl+= and Ctrl+- on the main keyboard and the number pad, Ctrl+0
@@ -46,53 +45,10 @@ public sealed partial class EditorPage
         Add(VirtualKey.Number8, () => Canvas.FitPage());
     }
 
-    // ── Title bar fit ────────────────────────────────────────────────────────
-    // As the window narrows the bar steps down one level at a time until it
-    // fits, so nothing slides under the window's caption buttons:
-    //   0 full · 1 Share/View/Add/Study/AI drop their text · 2 Find and
-    //   Screenshot fold into the View menu · 3 Redo hides (Ctrl+Y still works)
-    // The title gets less guaranteed room at each level and trims with "…".
-    private static readonly double[] TitleMinWidthAt = { 220, 220, 120, 0 };
-    private bool _screenshotEnabled = true;   // Settings can hide the screenshot tool
-
-    private void InitTopBarFit()
+    private void UpdateHeaderZoom(double factor)
     {
-        TopBarGrid.SizeChanged += (_, __) => FitTopBar();
-        FindItem.Click += (_, __) => OpenSearch();
-        ScreenshotItem.Click += (_, __) => EnterScreenshotMode();
-    }
-
-    private void FitTopBar()
-    {
-        if (TopBarGrid.ActualWidth <= 0) return;
-        var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
-        double available = TopBarGrid.ActualWidth - TopBarGrid.Padding.Left - TopBarGrid.Padding.Right;
-        for (int level = 0; level < TitleMinWidthAt.Length; level++)
-        {
-            ApplyTopBarLevel(level);
-            TopBarLeft.Measure(inf);
-            ToolbarSecondary.Measure(inf);
-            if (TopBarLeft.DesiredSize.Width + ToolbarSecondary.DesiredSize.Width + TitleMinWidthAt[level] <= available)
-                break;
-        }
-    }
-
-    private void ApplyTopBarLevel(int level)
-    {
-        foreach (var btn in new[] { ShareBtn, ViewMenuBtn, AddMenuBtn, StudyBtn, AiBtn })
-        {
-            if (btn.Content is not StackPanel sp) continue;
-            foreach (var label in sp.Children.OfType<TextBlock>())
-                label.Visibility = level >= 1 ? Visibility.Collapsed : Visibility.Visible;
-        }
-
-        bool fold = level >= 2;
-        SearchBtn.Visibility = RightToolsDivider.Visibility = fold ? Visibility.Collapsed : Visibility.Visible;
-        ScreenshotBtn.Visibility = !fold && _screenshotEnabled ? Visibility.Visible : Visibility.Collapsed;
-        FindItem.Visibility = FoldedToolsSep.Visibility = fold ? Visibility.Visible : Visibility.Collapsed;
-        ScreenshotItem.Visibility = fold && _screenshotEnabled ? Visibility.Visible : Visibility.Collapsed;
-
-        RedoBtn.Visibility = level >= 3 ? Visibility.Collapsed : Visibility.Visible;
+        HeaderZoomLabel.Text = $"{factor * 100:0}%";
+        ZoomLevelItem.Text = $"Zoom {HeaderZoomLabel.Text}";
     }
 
     private void SetZoomLocked(bool locked, bool save = true)
@@ -100,10 +56,10 @@ public sealed partial class EditorPage
         Canvas.ZoomLocked = locked;
         ZoomLockItem.IsChecked = locked;
         ZoomLockIcon.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
-        var tip = locked
-            ? "Zoom is locked: pinch and Ctrl+scroll won't change it"
-            : "Page sorter, side by side, zoom and present";
-        ToolTipService.SetToolTip(ViewMenuBtn, tip);
+        ToolTipService.SetToolTip(HeaderZoomReset, locked
+            ? "Pinch and Ctrl+scroll are locked. Click to reset to actual size (Ctrl+0)."
+            : "Actual size (Ctrl+0)");
+        FitTopBar();
         if (save && App.Services.Settings.Current.ZoomLocked != locked)
         {
             App.Services.Settings.Current.ZoomLocked = locked;
@@ -127,7 +83,7 @@ public sealed partial class EditorPage
         if (!App.Services.Settings.Current.NoteViews.TryGetValue(_doc.Info.FilePath, out var view)) return false;
         if (view.Page < 0 || view.Page >= _doc.Pages.Count) return false;
         Canvas.RestoreViewDeferred(view);
-        ZoomLevelItem.Text = $"Zoom {view.Zoom * 100:0}%";
+        UpdateHeaderZoom(view.Zoom);
         return true;
     }
 }

@@ -23,15 +23,8 @@ public sealed partial class HomePage
     private bool _rangeSelecting;
 
     // ── Header fit ───────────────────────────────────────────────────────────
-    // As the window narrows, the header steps down one level at a time until it
-    // fits, so nothing is pushed under the caption buttons:
-    //   normal: 0 full · 1 labels off (New note keeps its own) · 2 New note
-    //           icon only · 3 Import and Select fold into a ⋯ menu ·
-    //           4 the search box folds into a search button
-    //   select: 0 full · 1 labels and count off · 2 Cancel becomes ✕ ·
-    //           3 the search box folds into a search button · 4 the sidebar
-    //           toggle hides (it's back once select mode ends)
-    // Labels come back when there is room again.
+    // Collapse header labels first, then fold secondary actions into the menu.
+    // The selection bar uses the body width and always retains its count.
     private const double SearchMinWidth = 150 + 16;   // search column MinWidth + its margins
     private const double SearchIconWidth = 48;        // collapsed search button + margin
     private bool _searchCollapsed;
@@ -39,51 +32,42 @@ public sealed partial class HomePage
 
     private void FitHeader()
     {
-        if (HeaderBar.ActualWidth <= 0 || _searchExpanded) return;
-        bool select = HeaderSelect.Visibility == Visibility.Visible;
-        var bar = select ? HeaderSelect : HeaderNormal;
-        int maxLevel = 4;
-        double barAvail = HeaderBar.ActualWidth - HeaderBar.Padding.Left - HeaderBar.Padding.Right;
-        var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
-        for (int level = 0; level <= maxLevel; level++)
+        if (HeaderBar.ActualWidth <= 0) return;
+        SidebarToggleBtn.Visibility = SidebarBorder.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        double avail = HeaderBar.ActualWidth - HeaderBar.Padding.Left - HeaderBar.Padding.Right;
+        if (SidebarToggleBtn.Visibility == Visibility.Visible) avail -= SidebarToggleBtn.Width + 6;
+        if (_selectMode)
         {
-            ApplyHeaderLevel(select, level);
-            bar.Measure(inf);
-            double search = _searchCollapsed ? SearchIconWidth : SearchMinWidth;
-            double toggle = SidebarToggleBtn.Visibility == Visibility.Visible ? SidebarToggleBtn.Width + 6 : 0;
-            if (bar.DesiredSize.Width <= barAvail - toggle - search) break;
+            bool compact = MainLibrary.ActualWidth < 730;
+            SelectionCountLabel.Visibility = Visibility.Visible;
+            CancelSelectText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            CancelSelectIcon.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+            FitLabels(HeaderSelect, compact, compact);
+            if (!_searchExpanded) SetSearchCollapsed(avail < SearchMinWidth);
+            return;
+        }
+        if (_searchExpanded) return;
+        var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        for (int level = 0; level <= 4; level++)
+        {
+            FitLabels(HeaderNormal, level >= 1, level >= 2);
+            OpenBtn.Visibility = SelectBtn.Visibility = level >= 3 ? Visibility.Collapsed : Visibility.Visible;
+            HeaderMoreBtn.Visibility = level >= 3 ? Visibility.Visible : Visibility.Collapsed;
+            SetSearchCollapsed(level >= 4);
+            HeaderNormal.Measure(inf);
+            if (HeaderNormal.DesiredSize.Width <= avail - (_searchCollapsed ? SearchIconWidth : SearchMinWidth)) break;
         }
     }
 
-    private void ApplyHeaderLevel(bool select, int level)
+    private void FitLabels(StackPanel bar, bool compact, bool compactNew)
     {
-        var bar = select ? HeaderSelect : HeaderNormal;
-        bool labelsOff = level >= 1;
-        if (select)
-        {
-            SelectionCountLabel.Visibility = labelsOff ? Visibility.Collapsed : Visibility.Visible;
-            CancelSelectText.Visibility = level >= 2 ? Visibility.Collapsed : Visibility.Visible;
-            CancelSelectIcon.Visibility = level >= 2 ? Visibility.Visible : Visibility.Collapsed;
-        }
         foreach (var btn in bar.Children.OfType<Button>())
         {
-            if (btn.Content is not StackPanel sp) continue;
-            var label = sp.Children.OfType<TextBlock>().FirstOrDefault();
-            if (label is null) continue;
-            // The primary action (New note) keeps its label one level longer.
-            bool off = btn == NewBtn ? level >= 2 : labelsOff;
+            if (btn.Content is not StackPanel sp || sp.Children.OfType<TextBlock>().FirstOrDefault() is not { } label) continue;
+            bool off = btn == NewBtn ? compactNew : compact;
             label.Visibility = off ? Visibility.Collapsed : Visibility.Visible;
-            if (off && ToolTipService.GetToolTip(btn) is null)
-                ToolTipService.SetToolTip(btn, label.Text);
+            if (off && ToolTipService.GetToolTip(btn) is null) ToolTipService.SetToolTip(btn, label.Text);
         }
-        if (!select)
-        {
-            bool fold = level >= 3;
-            OpenBtn.Visibility = SelectBtn.Visibility = fold ? Visibility.Collapsed : Visibility.Visible;
-            HeaderMoreBtn.Visibility = fold ? Visibility.Visible : Visibility.Collapsed;
-        }
-        SetSearchCollapsed(level >= (select ? 3 : 4));
-        SidebarToggleBtn.Visibility = select && level >= 4 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SetSearchCollapsed(bool collapsed)
@@ -93,8 +77,8 @@ public sealed partial class HomePage
         SearchBox.Visibility = SearchBoxIcon.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         SearchIconBtn.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
         // A filter is still applied while the box is folded away: show it.
-        SearchIconBtn.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
-            SearchBox.Text.Trim().Length > 0 ? "AppAccentBrush" : "AppTextPrimaryBrush"];
+        SearchIconBtn.Foreground = Controls.ThemeBrushes.Brush(ActualTheme,
+            SearchBox.Text.Trim().Length > 0 ? "AppAccentBrush" : "AppTextPrimaryBrush");
     }
 
     // Collapsed search: hide the actions so the box gets their room (it stays
@@ -103,7 +87,7 @@ public sealed partial class HomePage
     {
         if (!_searchCollapsed) { SearchBox.Focus(FocusState.Keyboard); return; }
         _searchExpanded = true;
-        HeaderNormal.Visibility = HeaderSelect.Visibility = Visibility.Collapsed;
+        HeaderNormal.Visibility = Visibility.Collapsed;
         SearchIconBtn.Visibility = Visibility.Collapsed;
         SearchBox.Visibility = SearchBoxIcon.Visibility = Visibility.Visible;
         SearchBox.Focus(FocusState.Programmatic);
@@ -146,6 +130,7 @@ public sealed partial class HomePage
         var esc = new KeyboardAccelerator { Key = VirtualKey.Escape };
         esc.Invoked += (_, e) =>
         {
+            if (_narrowSidebarOpen) { ToggleSidebar(); e.Handled = true; return; }
             if (!_selectMode || FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
             SetSelectMode(false);
             e.Handled = true;
@@ -153,12 +138,12 @@ public sealed partial class HomePage
         KeyboardAccelerators.Add(esc);
     }
 
-    // Selected notes (never the "New note" card). Empty outside select mode.
+    // Selected notes. Empty outside select mode.
     private List<RecentItem> SelectedNotes()
     {
         if (RecentList.SelectionMode is not (ListViewSelectionMode.Multiple or ListViewSelectionMode.Extended))
             return new List<RecentItem>();
-        try { return RecentList.SelectedItems.OfType<RecentItem>().Where(r => !r.IsNewCard).ToList(); }
+        try { return RecentList.SelectedItems.OfType<RecentItem>().ToList(); }
         catch (COMException) { return new List<RecentItem>(); }
     }
 
@@ -170,7 +155,7 @@ public sealed partial class HomePage
         try
         {
             foreach (var item in shown)
-                if (!item.IsNewCard && !RecentList.SelectedItems.Contains(item))
+                if (!RecentList.SelectedItems.Contains(item))
                     RecentList.SelectedItems.Add(item);
         }
         catch (COMException) { }
@@ -204,7 +189,7 @@ public sealed partial class HomePage
             try
             {
                 for (int i = from; i <= to; i++)
-                    if (!shown[i].IsNewCard && !RecentList.SelectedItems.Contains(shown[i]))
+                    if (!RecentList.SelectedItems.Contains(shown[i]))
                         RecentList.SelectedItems.Add(shown[i]);
             }
             catch (COMException) { }

@@ -630,13 +630,14 @@ public sealed class SearchIndex
 
     // Every matching page across indexed notes, best first: notes whose title
     // matches, then by number of hits.
-    public List<NoteSearchHit> Search(string query, int max = 60)
+    public List<NoteSearchHit> Search(string query, int max = 60, ISet<string>? scope = null)
     {
         var terms = TextMatcher.Terms(query);
         if (terms.Length == 0) return new();
         var hits = new List<NoteSearchHit>();
         foreach (var e in _entries.Values)
         {
+            if (scope is not null && !scope.Contains(e.Path)) continue;
             if (!File.Exists(e.Path)) continue;
             foreach (var page in e.Pages)
                 if (TextMatcher.Match(page, terms) is { } m) hits.Add(new NoteSearchHit(e.Path, e.Title, m));

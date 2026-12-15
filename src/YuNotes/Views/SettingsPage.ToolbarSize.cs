@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using YuNotes.Controls;
 using YuNotes.Models;
 
 namespace YuNotes.Views;
@@ -43,7 +44,7 @@ public sealed partial class SettingsPage
         if (ToolbarSizePreviewRow is null || _drawingTools is null) return;
         var res = Application.Current.Resources;
         var font = (FontFamily)res["MaterialIconsFamily"];
-        var text = (Brush)res["AppTextPrimaryBrush"];
+        var text = ThemeBrushes.Brush(ActualTheme, "AppTextPrimaryBrush");
         double windowWidth = XamlRoot?.Size.Width is double w and > 0 ? w : 1200;
         var m = ToolbarMetrics.For(windowWidth, ToolbarMetrics.FromPercent(SnappedToolbarPercent()));
 
@@ -55,12 +56,12 @@ public sealed partial class SettingsPage
             {
                 Width = m.Button, Height = m.Button,
                 CornerRadius = new CornerRadius(m.Button / 2),
-                Background = selected ? (Brush)res["AppAccentSoftBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = selected ? ThemeBrushes.Brush(ActualTheme, "AppAccentSoftBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
             g.Children.Add(new FontIcon
             {
                 Glyph = glyph, FontFamily = font, FontSize = m.Icon,
-                Foreground = selected ? (Brush)res["AppAccentBrush"] : text,
+                Foreground = selected ? ThemeBrushes.Brush(ActualTheme, "AppAccentBrush") : text,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             });
             return g;
@@ -68,7 +69,7 @@ public sealed partial class SettingsPage
         UIElement Sep() => new Border
         {
             Width = 1, Height = Math.Max(12, m.Button * 0.62), Margin = new Thickness(3, 0, 3, 0),
-            Background = (Brush)res["AppBorderBrush"], VerticalAlignment = VerticalAlignment.Center,
+            Background = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"), VerticalAlignment = VerticalAlignment.Center,
         };
 
         row.Children.Add(Icon(""));   // drag handle
@@ -89,13 +90,13 @@ public sealed partial class SettingsPage
         {
             Width = m.ColorButton, Height = m.ColorButton,
             Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x1E, 0x88, 0xE5)),
-            Stroke = (Brush)res["AppBorderBrush"], StrokeThickness = 1,
+            Stroke = ThemeBrushes.Brush(ActualTheme, "AppBorderBrush"), StrokeThickness = 1,
         });
         row.Children.Add(colorGrid);
         var chip = new Border
         {
             Width = m.Chip, Height = m.Chip, CornerRadius = new CornerRadius(m.Chip / 2),
-            Background = (Brush)res["AppSurfaceVariantBrush"], VerticalAlignment = VerticalAlignment.Center,
+            Background = ThemeBrushes.Brush(ActualTheme, "AppSurfaceVariantBrush"), VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(2, 0, 2, 0),
             Child = new Microsoft.UI.Xaml.Shapes.Ellipse
             {

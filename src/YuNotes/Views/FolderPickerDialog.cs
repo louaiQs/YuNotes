@@ -119,12 +119,5 @@ internal static class FolderPickerDialog
 
     /// <summary>A free path for <paramref name="fileName"/> in <paramref name="folder"/>: "Name (2).pdf" when taken.</summary>
     public static string FreePathIn(string folder, string fileName, string? except = null)
-    {
-        var dest = Path.Combine(folder, fileName);
-        var stem = Path.GetFileNameWithoutExtension(fileName);
-        var ext  = Path.GetExtension(fileName);
-        for (int n = 2; File.Exists(dest) && !string.Equals(dest, except, StringComparison.OrdinalIgnoreCase); n++)
-            dest = Path.Combine(folder, $"{stem} ({n}){ext}");
-        return dest;
-    }
+        => Services.NoteTransfer.FreePath(Path.Combine(folder, fileName), except);
 }

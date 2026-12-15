@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using YuNotes.Controls;
 using YuNotes.Models;
 
 namespace YuNotes.Views;
@@ -38,7 +39,7 @@ public sealed partial class SettingsPage
             ToolGroupsPanel.Children.Add(new TextBlock
             {
                 Text = "No groups yet.", FontSize = 13,
-                Foreground = (Brush)res["AppTextSecondaryBrush"],
+                Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush"),
             });
             return;
         }
@@ -47,7 +48,7 @@ public sealed partial class SettingsPage
             var row = new Grid
             {
                 ColumnSpacing = 12, Padding = new Thickness(10, 6, 6, 6), CornerRadius = new CornerRadius(8),
-                Background = (Brush)res["AppSurfaceVariantBrush"],
+                Background = ThemeBrushes.Brush(ActualTheme, "AppSurfaceVariantBrush"),
             };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -63,11 +64,11 @@ public sealed partial class SettingsPage
                 var m = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
                 m.Children.Add(new FontIcon { Glyph = def.Glyph ?? "", FontFamily = font, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
                 m.Children.Add(new TextBlock { Text = def.Label ?? key, FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                                               Foreground = (Brush)res["AppTextSecondaryBrush"] });
+                                               Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush") });
                 members.Children.Add(m);
             }
             if (members.Children.Count == 0)
-                members.Children.Add(new TextBlock { Text = "No tools", FontSize = 12, Foreground = (Brush)res["AppTextSecondaryBrush"] });
+                members.Children.Add(new TextBlock { Text = "No tools", FontSize = 12, Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush") });
             text.Children.Add(new ScrollViewer
             {
                 Content = members, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -131,12 +132,12 @@ public sealed partial class SettingsPage
             if (isGroup)
                 grid.Children.Add(new FontIcon { Glyph = "\ue5cf", FontFamily = font, FontSize = 9,
                                                  HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                                                 Margin = new Thickness(0, 0, 3, 2), Foreground = (Brush)res["AppAccentBrush"] });
+                                                 Margin = new Thickness(0, 0, 3, 2), Foreground = ThemeBrushes.Brush(ActualTheme, "AppAccentBrush") });
             var b = new Border
             {
                 Child = grid, CornerRadius = new CornerRadius(17),
-                Background = isGroup ? (Brush)res["AppSurfaceBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderBrush = isGroup ? (Brush)res["AppAccentBrush"] : null,
+                Background = isGroup ? ThemeBrushes.Brush(ActualTheme, "AppSurfaceBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderBrush = isGroup ? ThemeBrushes.Brush(ActualTheme, "AppAccentBrush") : null,
                 BorderThickness = new Thickness(isGroup ? 1 : 0),
             };
             ToolTipService.SetToolTip(b, tip);
@@ -153,7 +154,7 @@ public sealed partial class SettingsPage
         }
         if (ToolbarPreviewPanel.Children.Count == 0)
             ToolbarPreviewPanel.Children.Add(new TextBlock { Text = "All tools are hidden.", FontSize = 12,
-                                                              Foreground = (Brush)res["AppTextSecondaryBrush"] });
+                                                              Foreground = ThemeBrushes.Brush(ActualTheme, "AppTextSecondaryBrush") });
         RebuildToolbarSizePreview();   // same tools, shown at the chosen size
     }
 

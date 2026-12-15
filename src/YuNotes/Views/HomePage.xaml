@@ -3,7 +3,175 @@
     x:Class="YuNotes.Views.HomePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Background="{ThemeResource AppBackgroundBrush}">
+    Background="{ThemeResource LibraryBackgroundBrush}">
+
+    <Page.Resources>
+        <Style x:Key="FolderTarget" TargetType="Button">
+            <Setter Property="BorderBrush" Value="{ThemeResource AppBorderBrush}" />
+        </Style>
+        <Style x:Key="NavigationButton" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextSecondaryBrush}" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+        <Style x:Key="LibraryHeading" TargetType="TextBlock" BasedOn="{StaticResource H1Style}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <!-- Data templates can resolve FontIcon to Segoe Fluent instead of the
+             app's implicit style. Keep the Material font on each template icon. -->
+        <DataTemplate x:Key="NotePreview">
+            <Border Background="{ThemeResource LibraryCardBrush}" BorderBrush="{ThemeResource AppBorderBrush}"
+                    CornerRadius="14" BorderThickness="1" ToolTipService.ToolTip="{Binding Description}">
+                <Grid RowDefinitions="*,76">
+                    <!-- Keep the heading and top of the page visible on portrait paper. -->
+                    <Grid Background="White" CornerRadius="13,13,0,0">
+                        <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE24D;" FontSize="36" Foreground="#999BA9" />
+                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" VerticalAlignment="Top" />
+                    </Grid>
+                    <Grid Grid.Row="1" Padding="15,0,7,0" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                        <StackPanel VerticalAlignment="Center" Spacing="5">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding DisplayTitle}" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource LibraryTitleBrush}" TextTrimming="CharacterEllipsis" />
+                                <FontIcon Grid.Column="1" FontFamily="{StaticResource MaterialIconsFamily}"
+                                          Glyph="&#xF10D;" FontSize="18" Visibility="{Binding PinVisibility}"
+                                          AutomationProperties.Name="Pinned"
+                                          Foreground="{ThemeResource AppAccentBrush}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+                                <Ellipse Width="8" Height="8" Fill="{Binding FolderTextBrush}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource MutedStyle}" Text="{Binding ShortFolder}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource MutedStyle}" Text="{Binding CardDetail}" />
+                            </Grid>
+                        </StackPanel>
+                        <Button Grid.Column="1" Click="NoteMenu_Click" Style="{StaticResource LibraryAction}"
+                                Visibility="{Binding Visibility, ElementName=HeaderNormal}"
+                                AutomationProperties.Name="Note options" ToolTipService.ToolTip="Note options">
+                            <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE5D3;" FontSize="20" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="RowTitle">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="14"
+                           Foreground="{ThemeResource LibraryTitleBrush}" TextTrimming="CharacterEllipsis" />
+                <FontIcon Grid.Column="1" FontFamily="{StaticResource MaterialIconsFamily}"
+                          Glyph="&#xE415;" FontSize="20" Visibility="{Binding PdfIconVisibility}"
+                          Foreground="{ThemeResource AppTextSecondaryBrush}" ToolTipService.ToolTip="Imported PDF"
+                          AutomationProperties.Name="Imported PDF" />
+                <FontIcon Grid.Column="2" FontFamily="{StaticResource MaterialIconsFamily}"
+                          Glyph="&#xF10D;" FontSize="18" Visibility="{Binding PinVisibility}"
+                          Foreground="{ThemeResource AppAccentBrush}" AutomationProperties.Name="Pinned" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="NoteRow">
+            <Grid Height="66" ColumnDefinitions="Auto,1.7*,*,Auto,Auto,36" ColumnSpacing="12" Padding="4,0"
+                  BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="0,0,0,1"
+                  ToolTipService.ToolTip="{Binding Description}">
+                <Grid Width="38" Height="45" CornerRadius="4" Background="White">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE24D;" FontSize="18" Foreground="#999BA9" />
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" VerticalAlignment="Top" />
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RowTitle}" />
+                    <TextBlock Text="{Binding TagsText}" Visibility="{Binding TagsVisibility}" FontSize="12"
+                               Foreground="{ThemeResource AppAccentBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalAlignment="Center">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="{Binding FolderGlyph}"
+                              FontSize="18" Foreground="{Binding FolderTextBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding FolderDisplay}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Style="{StaticResource MutedStyle}" />
+                </Grid>
+                <TextBlock Grid.Column="3" Text="{Binding PageCount}" Width="84" Style="{StaticResource MutedStyle}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="4" Text="{Binding Subtitle}" Width="116" Style="{StaticResource MutedStyle}" TextAlignment="Right"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="5" Click="NoteMenu_Click" Style="{StaticResource LibraryAction}"
+                        Visibility="{Binding Visibility, ElementName=HeaderNormal}"
+                        AutomationProperties.Name="Note options" ToolTipService.ToolTip="Note options">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE5D3;" FontSize="20" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="CompactNoteRow">
+            <Grid Height="62" ColumnDefinitions="Auto,*,36" ColumnSpacing="12" Padding="4,0"
+                  BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="0,0,0,1">
+                <Grid Width="34" Height="42" Background="White" CornerRadius="4">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE24D;" FontSize="18" Foreground="#999BA9" />
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" VerticalAlignment="Top" />
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RowTitle}" />
+                    <TextBlock Text="{Binding DateAndPages}" Style="{StaticResource MutedStyle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="2" Click="NoteMenu_Click" Style="{StaticResource LibraryAction}"
+                        Visibility="{Binding Visibility, ElementName=HeaderNormal}"
+                        AutomationProperties.Name="Note options" ToolTipService.ToolTip="Note options">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE5D3;" FontSize="20" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="SearchRow">
+            <Grid Background="{Binding SearchBackground}" Padding="12,10,8,10" ColumnDefinitions="Auto,*,38"
+                  ColumnSpacing="14" CornerRadius="11" Margin="0,1">
+                <Grid Width="52" Height="68" CornerRadius="5" Background="{ThemeResource AppSurfaceVariantBrush}">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE24D;" FontSize="24" />
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" VerticalAlignment="Top" />
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RowTitle}" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                        <Ellipse Width="7" Height="7" Fill="{Binding FolderTextBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding SearchDetail}" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    </Grid>
+                    <ContentPresenter Content="{Binding SearchSnippet}" />
+                </StackPanel>
+                <Button Grid.Column="2" Click="NoteMenu_Click" Style="{StaticResource LibraryAction}"
+                        Visibility="{Binding Visibility, ElementName=HeaderNormal}"
+                        AutomationProperties.Name="Note options" ToolTipService.ToolTip="Note options">
+                    <FontIcon FontFamily="{StaticResource MaterialIconsFamily}" Glyph="&#xE5D3;" FontSize="20" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="ContinueRow">
+            <ItemsWrapGrid Orientation="Vertical" MaximumRowsOrColumns="1" ItemWidth="242" ItemHeight="224" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="NotePanel">
+            <ItemsWrapGrid Orientation="Horizontal" ItemWidth="242" ItemHeight="242" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="NoteRows">
+            <ItemsStackPanel Orientation="Vertical" />
+        </ItemsPanelTemplate>
+        <Style x:Key="SpacedCards" TargetType="GridViewItem" BasedOn="{StaticResource NoteCardContainerStyle}">
+            <Setter Property="Margin" Value="0,0,16,16" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style x:Key="NotesGrid" TargetType="GridView">
+            <Setter Property="SelectionMode" Value="None" />
+            <Setter Property="IsItemClickEnabled" Value="True" />
+            <Setter Property="CanDragItems" Value="True" />
+            <Setter Property="IsMultiSelectCheckBoxEnabled" Value="False" />
+            <Setter Property="ItemsPanel" Value="{StaticResource NotePanel}" />
+            <Setter Property="ItemTemplate" Value="{StaticResource NotePreview}" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource SpacedCards}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+    </Page.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
@@ -16,10 +184,12 @@
         ══════════════════════════════════════════════════════════════ -->
         <!-- Transparent over the window Mica (Windows 11 style) — an opaque
              surface here reads as a flat gray slab against the backdrop. -->
-        <Border x:Name="SidebarBorder"
+        <Border x:Name="SidebarDismiss" Tapped="SidebarDismiss_Tapped" Grid.ColumnSpan="2" Canvas.ZIndex="4" Background="#66000000"
+                Visibility="Collapsed" />
+        <Border x:Name="SidebarBorder" Canvas.ZIndex="5" HorizontalAlignment="Left"
                 Grid.Column="0"
-                Width="260"
-                Background="Transparent"
+                Width="246"
+                Background="{ThemeResource LibrarySidebarBrush}"
                 BorderBrush="{ThemeResource AppBorderBrush}"
                 BorderThickness="0,0,1,0">
             <Grid>
@@ -29,105 +199,37 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Navigation items -->
-                <StackPanel Grid.Row="0" Padding="8,8,8,4" Spacing="2">
-                    <StackPanel.ChildrenTransitions>
-                        <TransitionCollection>
-                            <EntranceThemeTransition IsStaggeringEnabled="True" />
-                        </TransitionCollection>
-                    </StackPanel.ChildrenTransitions>
-
-                    <Button x:Name="AllNotesNavBtn" AutomationProperties.Name="All notes"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            BorderThickness="0"
-                            CornerRadius="8"
-                            Padding="10,10">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon x:Name="AllNotesIcon" Glyph="&#xe26c;" FontSize="18" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                            <TextBlock x:Name="AllNotesLabel" Text="All notes"
-                                       VerticalAlignment="Center" FontSize="14" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                        </StackPanel>
+                <Grid Padding="20,0,13,0" Height="64" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="34" Height="34" />
+                    <TextBlock Grid.Column="1" Text="YuNotes" Style="{StaticResource LibraryHeading}" />
+                    <Button Grid.Column="2" x:Name="CloseSidebarBtn" Style="{StaticResource LibraryAction}"
+                            AutomationProperties.Name="Hide sidebar" ToolTipService.ToolTip="Hide sidebar">
+                        <FontIcon Glyph="&#xF717;" FontSize="20" />
                     </Button>
-
-                    <Button x:Name="TrashNavBtn" AutomationProperties.Name="Trash"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="8"
-                            Padding="10,10">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xe872;" FontSize="18"
-                                      Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                            <TextBlock Text="Trash" VerticalAlignment="Center" FontSize="14"
-                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button x:Name="ArchiveNavBtn" AutomationProperties.Name="Archive"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="8"
-                            Padding="10,10">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xe149;" FontSize="18"
-                                      FontFamily="{StaticResource MaterialIconsFamily}"
-                                      Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                            <TextBlock Text="Archive" VerticalAlignment="Center" FontSize="14"
-                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                        </StackPanel>
-                    </Button>
-
-                    <!-- Section divider -->
-                    <Rectangle Height="1" Fill="{ThemeResource AppBorderBrush}"
-                               Margin="4,8,4,4" />
-
-                    <!-- Smart folders: saved searches across every folder. -->
-                    <StackPanel x:Name="SmartSection" Spacing="2">
-                        <Grid Margin="10,0,4,0">
-                            <TextBlock Text="SMART FOLDERS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                            <Button x:Name="NewSmartFolderBtn"
-                                    HorizontalAlignment="Right"
-                                    Background="Transparent" BorderThickness="0"
-                                    CornerRadius="6" Padding="6,4"
-                                    ToolTipService.ToolTip="New smart folder"
-                                    AutomationProperties.Name="New smart folder">
-                                <FontIcon Glyph="&#xE145;" FontSize="18"
-                                          FontFamily="{StaticResource MaterialIconsFamily}"
-                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                            </Button>
+                </Grid>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="12,14,12,12" Spacing="2">
+                    <Button x:Name="HomeNavBtn" AutomationProperties.Name="Home" Style="{StaticResource NavigationButton}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <FontIcon Glyph="&#xE88A;" FontSize="20" />
+                            <TextBlock Grid.Column="1" Text="Home" VerticalAlignment="Center" />
                         </Grid>
-                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="SmartList" Spacing="1" />
-                        </ScrollViewer>
-                        <Rectangle Height="1" Fill="{ThemeResource AppBorderBrush}"
-                                   Margin="4,8,4,4" />
-                    </StackPanel>
-
-                    <!-- Tags: a filter across every folder. Hidden until a note has a tag. -->
-                    <StackPanel x:Name="TagSection" Visibility="Collapsed" Spacing="2">
-                        <TextBlock Text="TAGS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Margin="10,2,0,2"
-                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="TagList" Spacing="1" />
-                        </ScrollViewer>
-                        <Rectangle Height="1" Fill="{ThemeResource AppBorderBrush}"
-                                   Margin="4,8,4,4" />
-                    </StackPanel>
-
-                </StackPanel>
-
-                <!-- Folder section — always visible -->
-                <Grid x:Name="FolderSection" Grid.Row="1">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
+                    </Button>
+                    <Button x:Name="AllNotesNavBtn" AutomationProperties.Name="All notes" Style="{StaticResource NavigationButton}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <FontIcon Glyph="&#xE26C;" FontSize="20" />
+                            <TextBlock Grid.Column="1" Text="All notes" VerticalAlignment="Center" />
+                            <TextBlock x:Name="AllNotesCount" Grid.Column="2" FontSize="12" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="PinnedNavBtn" AutomationProperties.Name="Pinned" Style="{StaticResource NavigationButton}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <FontIcon Glyph="&#xF10D;" FontSize="20" />
+                            <TextBlock Grid.Column="1" Text="Pinned" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PinnedCount" Grid.Column="2" FontSize="12" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                <Grid x:Name="FolderSection" Margin="-8,17,-8,0" RowDefinitions="Auto,Auto">
                     <!-- Header: ⋯ opens or closes every folder, + makes a new one. -->
                     <Grid Grid.Row="0" Margin="18,2,12,2">
                         <TextBlock Text="FOLDERS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30"
@@ -169,7 +271,7 @@
                               AllowDrop="True">
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem">
-                                <Setter Property="MinHeight" Value="32" />
+                                <Setter Property="MinHeight" Value="38" />
                                 <Setter Property="Padding" Value="0" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="VerticalContentAlignment" Value="Stretch" />
@@ -213,6 +315,9 @@
                                                     </VisualStateGroup>
                                                 </VisualStateManager.VisualStateGroups>
                                                 <Border x:Name="RowBackground" Margin="{Binding Content.BackgroundMargin}" CornerRadius="6" />
+                                                <Border x:Name="DropFeedback" Margin="{Binding Content.BackgroundMargin}" CornerRadius="6"
+                                                        BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1" Opacity="0"
+                                                        Background="{ThemeResource SidebarSelectedBrush}" IsHitTestVisible="False" />
                                                 <ContentPresenter x:Name="ContentPresenter"
                                                                   Content="{TemplateBinding Content}"
                                                                   ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -232,7 +337,7 @@
                         <TreeView.ItemTemplate>
                             <DataTemplate>
                                 <!-- Transparent background so hover fires across the whole row. -->
-                                <Grid Height="32" Background="Transparent"
+                                <Grid Height="38" Background="Transparent"
                                       PointerEntered="FolderRow_PointerEntered"
                                       PointerExited="FolderRow_PointerExited">
                                     <ItemsControl ItemsSource="{Binding Content.Levels}" Margin="18,0,0,0"
@@ -244,7 +349,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Rectangle Width="1" Height="32" Margin="0,0,21,0"
+                                                <Rectangle Width="1" Height="38" Margin="0,0,21,0"
                                                            Fill="{ThemeResource SidebarLineBrush}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -271,13 +376,16 @@
                                                   FontFamily="{StaticResource MaterialIconsFamily}"
                                                   Foreground="{Binding Content.ColorBrush}" />
                                         <!-- Reaches under the buttons until they show. -->
-                                        <TextBlock x:Name="RowName" Grid.Column="2" Grid.ColumnSpan="2" Margin="9,0,4,0"
+                                        <TextBlock x:Name="RowName" Grid.Column="2" Grid.ColumnSpan="2" Margin="9,0,32,0"
                                                    Text="{Binding Content.Name}"
                                                    FontSize="14" FontWeight="{Binding Content.NameWeight}"
                                                    TextTrimming="CharacterEllipsis"
                                                    IsTextTrimmedChanged="FolderName_IsTextTrimmedChanged"
                                                    Foreground="{ThemeResource AppTextPrimaryBrush}"
                                                    VerticalAlignment="Center" />
+                                        <TextBlock x:Name="FolderCount" Grid.Column="3" Text="{Binding Content.CountLabel}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                         <!-- Shown while the row is hovered; a right-click opens the same menu as ⋯. -->
                                         <StackPanel x:Name="RowActions" Grid.Column="3" Orientation="Horizontal"
                                                     Opacity="0" IsHitTestVisible="False" VerticalAlignment="Center">
@@ -310,43 +418,72 @@
                                Foreground="{ThemeResource AppTextSecondaryBrush}" />
                 </Grid>
 
-                <!-- Bottom: Settings + warning indicator -->
-                <Border Grid.Row="2"
-                        BorderBrush="{ThemeResource AppBorderBrush}"
-                        BorderThickness="0,1,0,0"
-                        Padding="8,6,8,12">
-                    <Grid>
-                        <Button x:Name="SettingsBtn" AutomationProperties.Name="Settings"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                CornerRadius="8"
-                                Padding="10,10">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <FontIcon Glyph="&#xe8b8;" FontSize="18"
-                                          Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                <TextBlock Text="Settings" VerticalAlignment="Center" FontSize="14"
-                                           Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                            </StackPanel>
+                    <!-- Smart folders: saved searches across every folder. -->
+                    <StackPanel x:Name="SmartSection" Spacing="2">
+                        <Grid Margin="10,12,4,4">
+                            <TextBlock Text="SMART FOLDERS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            <Button x:Name="NewSmartFolderBtn"
+                                    HorizontalAlignment="Right"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="6" Padding="6,4"
+                                    ToolTipService.ToolTip="New smart folder"
+                                    AutomationProperties.Name="New smart folder">
+                                <FontIcon Glyph="&#xE145;" FontSize="18"
+                                          FontFamily="{StaticResource MaterialIconsFamily}"
+                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            </Button>
+                        </Grid>
+                        <ScrollViewer MaxHeight="165" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="SmartList" Spacing="1" />
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- Tags: a filter across every folder. Hidden until a note has a tag. -->
+                    <StackPanel x:Name="TagSection" Visibility="Collapsed" Spacing="2">
+                        <TextBlock Text="TAGS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Margin="10,16,0,8"
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        <ScrollViewer MaxHeight="165" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="TagList" Spacing="1" />
+                        </ScrollViewer>
+                    </StackPanel>
+
+
+                </StackPanel>
+                </ScrollViewer>
+                <StackPanel Grid.Row="2" Padding="12,8,12,12" BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="0,1,0,0">
+                    <Button x:Name="ArchiveNavBtn" AutomationProperties.Name="Archive" Style="{StaticResource NavigationButton}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <FontIcon Glyph="&#xE149;" FontSize="20" />
+                            <TextBlock Grid.Column="1" Text="Archive" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="TrashNavBtn" AutomationProperties.Name="Trash" Style="{StaticResource NavigationButton}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <FontIcon Glyph="&#xE872;" FontSize="20" />
+                            <TextBlock Grid.Column="1" Text="Trash" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Button x:Name="SettingsBtn" Style="{StaticResource NavigationButton}" AutomationProperties.Name="Settings">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <FontIcon Glyph="&#xE8B8;" FontSize="20" />
+                                <TextBlock Text="Settings" Grid.Column="1" VerticalAlignment="Center" />
+                                <FontIcon x:Name="WarningIcon" Grid.Column="2" Glyph="&#xE002;" FontSize="14" Foreground="#E8A428" Visibility="Collapsed" />
+                            </Grid>
                         </Button>
-                        <FontIcon x:Name="WarningIcon"
-                                  Glyph="&#xe002;"
-                                  FontSize="14"
-                                  Foreground="#E8A428"
-                                  HorizontalAlignment="Right"
-                                  VerticalAlignment="Center"
-                                  Margin="0,0,12,0"
-                                  Visibility="Collapsed" />
+                        <Button Grid.Column="1" x:Name="SwitchThemeBtn" Style="{StaticResource LibraryAction}">
+                            <FontIcon x:Name="ThemeIcon" FontSize="20" />
+                        </Button>
                     </Grid>
-                </Border>
+                </StackPanel>
             </Grid>
         </Border>
 
         <!-- ══════════════════════════════════════════════════════════════
              Main content
         ══════════════════════════════════════════════════════════════ -->
-        <Grid Grid.Column="1">
+        <Grid x:Name="MainLibrary" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -357,14 +494,14 @@
                     BorderBrush="{ThemeResource AppBorderBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="4,0,12,0"
-                    MinHeight="48">
+                    MinHeight="64">
                 <Grid VerticalAlignment="Center">
                     <!-- The search column takes the free space first (up to its max
                          width) and shrinks when the actions on the right need room,
                          e.g. the longer Select-mode bar, so they never get cut off. -->
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition x:Name="SearchColumn" Width="1000*" MinWidth="150" MaxWidth="336" />
+                        <ColumnDefinition x:Name="SearchColumn" Width="1000*" MinWidth="150" MaxWidth="450" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -380,7 +517,7 @@
                         <Button x:Name="SidebarToggleBtn"
                                 Style="{StaticResource ToolButtonStyle}"
                                 ToolTipService.ToolTip="Toggle sidebar" AutomationProperties.Name="Toggle sidebar">
-                            <FontIcon Glyph="&#xe5d2;" />
+                            <FontIcon Glyph="&#xF716;" />
                         </Button>
                     </StackPanel>
 
@@ -389,9 +526,9 @@
                              Grid.Column="1"
                              Margin="8,0,8,0"
                              VerticalAlignment="Center"
-                             PlaceholderText="Search notes and handwriting (Ctrl+F)"
-                             CornerRadius="18"
-                             Padding="36,6,14,6" />
+                             PlaceholderText="Search notes" AutomationProperties.Name="Search notes and handwriting" ToolTipService.ToolTip="Search notes and handwriting (Ctrl+F)"
+                             CornerRadius="9" Height="38"
+                             Background="{ThemeResource LibraryCardBrush}" Padding="36,8,14,6" />
                     <FontIcon x:Name="SearchBoxIcon" Grid.Column="1" Glyph="&#xE8B6;" FontSize="18"
                               FontFamily="{StaticResource MaterialIconsFamily}"
                               HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -413,46 +550,44 @@
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
                                 Spacing="6">
-                        <!-- Primary action in the app's own accent (soft tint + accent
-                             text) rather than the system accent fill, so it matches the
-                             rest of the chrome in both themes. -->
+                        <Button x:Name="SelectBtn"
+                                Padding="12,8" CornerRadius="9"
+                                Background="Transparent" BorderThickness="0"
+                                ToolTipService.ToolTip="Select notes" AutomationProperties.Name="Select notes">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <FontIcon Glyph="&#xe162;" FontSize="18" />
+                                <TextBlock Text="Select" VerticalAlignment="Center" FontSize="14" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="OpenBtn" AutomationProperties.Name="Import"
+                                ToolTipService.ToolTip="Import a PDF, GoodNotes or Notability file"
+                                Padding="12,8" CornerRadius="9"
+                                Background="{ThemeResource LibraryCardBrush}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <FontIcon Glyph="&#xE2C4;" FontSize="18" />
+                                <TextBlock Text="Import" VerticalAlignment="Center" FontSize="14" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="NewBtn" AutomationProperties.Name="New note"
-                                Padding="14,8" CornerRadius="19" BorderThickness="1">
+                                Padding="14,8" CornerRadius="9" BorderThickness="0"
+                                Background="{ThemeResource AppAccentBrush}" Foreground="{ThemeResource OnAccentBrush}">
                             <Button.Resources>
                                 <ResourceDictionary>
-                                    <StaticResource x:Key="ButtonBackground" ResourceKey="AppAccentSoftBrush" />
-                                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="AppAccentSoftBrush" />
-                                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="AppAccentSoftBrush" />
-                                    <StaticResource x:Key="ButtonForeground" ResourceKey="AppAccentBrush" />
-                                    <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="AppAccentBrush" />
-                                    <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="AppAccentBrush" />
+                                    <StaticResource x:Key="ButtonBackground" ResourceKey="AppAccentBrush" />
+                                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="AppAccentBrush" />
+                                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="AppAccentBrush" />
+                                    <StaticResource x:Key="ButtonForeground" ResourceKey="OnAccentBrush" />
+                                    <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="OnAccentBrush" />
+                                    <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="OnAccentBrush" />
                                     <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
-                                    <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="AppAccentBrush" />
-                                    <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="AppAccentBrush" />
+                                    <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="OnAccentBrush" />
+                                    <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="OnAccentBrush" />
                                 </ResourceDictionary>
                             </Button.Resources>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xe145;" FontSize="18"
                                           FontFamily="{StaticResource MaterialIconsFamily}" />
                                 <TextBlock Text="New note" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="OpenBtn" AutomationProperties.Name="Import"
-                                ToolTipService.ToolTip="Import a PDF, GoodNotes or Notability file"
-                                Padding="12,8" CornerRadius="19"
-                                Background="Transparent" BorderThickness="0">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                <FontIcon Glyph="&#xe415;" FontSize="18" />
-                                <TextBlock Text="Import" VerticalAlignment="Center" FontSize="14" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="SelectBtn"
-                                Padding="12,8" CornerRadius="19"
-                                Background="Transparent" BorderThickness="0"
-                                ToolTipService.ToolTip="Select notes" AutomationProperties.Name="Select notes">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                <FontIcon Glyph="&#xe162;" FontSize="18" />
-                                <TextBlock Text="Select" VerticalAlignment="Center" FontSize="14" />
                             </StackPanel>
                         </Button>
                         <!-- Narrow window: Import and Select fold into this menu. -->
@@ -476,22 +611,197 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Select mode -->
+
+                </Grid>
+            </Border>
+
+            <!-- Notes area -->
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Shown once an update has been downloaded and staged. -->
+                <InfoBar x:Name="UpdateInfoBar"
+                         Grid.Row="0"
+                         Margin="24,12,24,0"
+                         Severity="Success"
+                         Title="Update ready"
+                         IsOpen="False">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="UpdateRestartBtn" Content="Restart and update" Click="UpdateRestart_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
+                <ScrollViewer x:Name="LibraryScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <!-- The scroll extent must fill the viewport. Only the inner column is
+                         width-limited, so short lists and empty states stay centered. -->
+                    <Grid>
+                        <StackPanel x:Name="LibraryBody" Margin="40,26,40,36" MaxWidth="1450" SizeChanged="LibraryBody_SizeChanged">
+                            <BreadcrumbBar x:Name="FolderTrail" Margin="0,0,0,10" Visibility="Collapsed"
+                                           ItemClicked="FolderTrail_ItemClicked" AutomationProperties.Name="Folder path" />
+                            <Grid x:Name="SearchOptions" Visibility="Collapsed" ColumnDefinitions="*,Auto" Margin="0,0,0,16" ColumnSpacing="10">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                                        <Button x:Name="ScopeHere" Style="{StaticResource LibraryAction}" MaxWidth="145" CornerRadius="17" Padding="12,6">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                <FontIcon Glyph="&#xE2C7;" FontSize="16" FontFamily="{StaticResource MaterialIconsFamily}" />
+                                                <TextBlock Grid.Column="1" x:Name="ScopeLabel" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </Button>
+                                        <Button Grid.Column="1" x:Name="ScopeAll" Content="All notes" Style="{StaticResource LibraryAction}" CornerRadius="17" Padding="12,6" />
+                                        <TextBlock Grid.Column="2" x:Name="SearchHelp" Text="↑ ↓  Navigate      Enter  Open      Ctrl+Enter  New tab"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                   Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="12" />
+                                    </Grid>
+                                    <TextBlock x:Name="SearchNotice" TextWrapping="Wrap" Visibility="Collapsed"
+                                               FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Height="34">
+                                    <ProgressRing x:Name="IndexingRing" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
+                                    <TextBlock x:Name="ContentResultsStatus" VerticalAlignment="Center" Style="{StaticResource MutedStyle}" />
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel x:Name="ContinuePanel" Visibility="Collapsed" Margin="0,0,0,14">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+                                    <TextBlock Text="Continue writing" Style="{StaticResource H1Style}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                    <Button x:Name="ContinuePrevious" Visibility="Collapsed" Style="{StaticResource LibraryAction}"
+                                            AutomationProperties.Name="Previous note" ToolTipService.ToolTip="Previous note">
+                                        <FontIcon Glyph="&#xE5CB;" FontFamily="{StaticResource MaterialIconsFamily}" FontSize="18" />
+                                    </Button>
+                                    <Button x:Name="ContinueNext" Visibility="Collapsed" Style="{StaticResource LibraryAction}"
+                                            AutomationProperties.Name="Next note" ToolTipService.ToolTip="Next note">
+                                        <FontIcon Glyph="&#xE5CC;" FontFamily="{StaticResource MaterialIconsFamily}" FontSize="18" />
+                                    </Button>
+                                    <Button x:Name="ShowAllBtn" Style="{StaticResource LibraryAction}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="All notes" FontSize="13" />
+                                            <FontIcon Glyph="&#xE5C8;" FontSize="17" />
+                                        </StackPanel>
+                                    </Button>
+                                    </StackPanel>
+                                </Grid>
+                                <GridView ItemsPanel="{StaticResource ContinueRow}" ScrollViewer.HorizontalScrollMode="Enabled"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Hidden" x:Name="ContinueList" Margin="0,0,-16,0" SizeChanged="NoteGrid_SizeChanged" Style="{StaticResource NotesGrid}"
+                                          ItemClick="RecentList_ItemClick" Loaded="NoteGrid_Loaded"
+                                          AutomationProperties.Name="Continue writing" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="FoldersPanel" Visibility="Collapsed" Margin="0,0,0,26" Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock x:Name="FolderHeading" Text="Folders" Style="{StaticResource LibraryHeading}" />
+                                    <Button x:Name="AddFolderBtn" Grid.Column="1" Style="{StaticResource LibraryAction}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE145;" FontSize="17" />
+                                            <TextBlock Text="New folder" FontSize="13" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                                <ItemsRepeater x:Name="SubfolderList">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout MinItemWidth="210" MinItemHeight="88" ItemsStretch="Fill"
+                                                           MinColumnSpacing="16" MinRowSpacing="14" MaximumRowsOrColumns="5" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Height="88" Padding="14,0" CornerRadius="13" HorizontalAlignment="Stretch"
+                                                    Background="{ThemeResource LibraryCardBrush}" Style="{StaticResource FolderTarget}"
+                                                    BorderThickness="1" HorizontalContentAlignment="Stretch"
+                                                    AutomationProperties.Name="{Binding Name}" Click="Subfolder_Click"
+                                                    RightTapped="Subfolder_RightTapped" AllowDrop="True"
+                                                    DragOver="Subfolder_DragOver" DragLeave="DropTarget_Leave" Drop="Subfolder_Drop">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="13">
+                                                    <Viewbox Width="60" Height="53" IsHitTestVisible="False">
+                                                        <Canvas Width="88" Height="76">
+                                                            <Path Fill="{Binding ColorBrush}" Data="M5,15 Q5,9 12,9 H31 Q34,9 37,12 L41,16 H76 Q82,16 82,22 V60 Q82,67 75,67 H13 Q5,67 5,59 Z" />
+                                                            <Rectangle Canvas.Left="13" Canvas.Top="20" Width="60" Height="40" RadiusX="3" RadiusY="3" Fill="#E0E1ED">
+                                                                <Rectangle.RenderTransform><RotateTransform Angle="-6" CenterX="30" CenterY="20" /></Rectangle.RenderTransform>
+                                                            </Rectangle>
+                                                            <Rectangle Canvas.Left="12" Canvas.Top="22" Width="64" Height="38" RadiusX="3" RadiusY="3" Fill="White" />
+                                                            <Path Stroke="#C9CDDD" StrokeThickness="1.6" Data="M18,27 H45 M18,31 H60" />
+                                                            <Path Fill="{Binding FaceBrush}" Stroke="#38FFFFFF" StrokeThickness="1" Data="M5,37 Q4,31 11,31 H76 Q84,31 83,38 L81,61 Q80,67 73,67 H15 Q8,67 7,61 Z" />
+                                                            <Path Stroke="#90FFFFFF" StrokeThickness="2.4" Data="M16,57 H28" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{ThemeResource LibraryTitleBrush}"
+                                                                   IsTextTrimmedChanged="FolderName_IsTextTrimmedChanged" />
+                                                        <TextBlock Text="{Binding CountDescription}" Style="{StaticResource MutedStyle}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </StackPanel>
+                            <Grid x:Name="LibraryHeadingRow" ColumnDefinitions="*,Auto" Margin="0,0,0,14" ColumnSpacing="8">
+                                <TextBlock x:Name="SectionTitle" Text="Recently edited" Style="{StaticResource LibraryHeading}" />
+                                <StackPanel Grid.Column="1" x:Name="SortActions" Orientation="Horizontal" Spacing="10">
+                                    <Button x:Name="SortBtn" Style="{StaticResource LibraryAction}" AutomationProperties.Name="Sort notes">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon x:Name="SortArrow" FontSize="16" />
+                                            <TextBlock x:Name="SortLabel" FontSize="13" />
+                                            <FontIcon Glyph="&#xE5CF;" FontSize="14" />
+                                        </StackPanel>
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True">
+                                                <MenuFlyoutItem x:Name="SortByDateBtn" Text="Date edited" />
+                                                <MenuFlyoutItem x:Name="SortByNameBtn" Text="Name" />
+                                                <MenuFlyoutItem x:Name="SortByFolderBtn" Text="Folder" />
+                                                <MenuFlyoutSeparator />
+                                                <MenuFlyoutItem x:Name="ReverseSortBtn" Text="Reverse order" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                    <StackPanel Orientation="Horizontal" Background="{ThemeResource LibraryCardBrush}" Padding="3" CornerRadius="9"
+                                                BorderThickness="1" BorderBrush="{ThemeResource AppBorderBrush}">
+                                        <Button x:Name="GridBtn" Style="{StaticResource LibraryAction}" MinHeight="28"
+                                                ToolTipService.ToolTip="Grid view" AutomationProperties.Name="Grid view">
+                                            <FontIcon Glyph="&#xE9B0;" FontSize="18" />
+                                        </Button>
+                                        <Button x:Name="ListBtn" Style="{StaticResource LibraryAction}" MinHeight="28"
+                                                ToolTipService.ToolTip="List view" AutomationProperties.Name="List view">
+                                            <FontIcon Glyph="&#xE896;" FontSize="18" />
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel x:Name="EmptyHint" HorizontalAlignment="Center" Spacing="7" Margin="0,55,0,20" Visibility="Collapsed">
+                                <FontIcon Glyph="&#xE26C;" FontSize="38" Foreground="{ThemeResource AppAccentBrush}" Margin="0,0,0,8" />
+                                <TextBlock x:Name="EmptyHintTitle" FontWeight="SemiBold" FontSize="18" TextAlignment="Center" TextWrapping="Wrap" />
+                                <TextBlock x:Name="EmptyHintSubtitle" Style="{StaticResource MutedStyle}" TextAlignment="Center" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <GridView x:Name="RecentList" SizeChanged="NoteGrid_SizeChanged" Style="{StaticResource NotesGrid}" Loaded="NoteGrid_Loaded"
+                                      AutomationProperties.Name="Notes" ItemClick="RecentList_ItemClick" />
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+                <Border x:Name="SelectionBar" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                        Margin="8,0,8,16" Padding="12,6,6,6" Visibility="Collapsed" CornerRadius="24"
+                        Background="{ThemeResource AppToolbarBrush}" BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1"
+                        Translation="0,0,16">
+                    <Border.Shadow><ThemeShadow /></Border.Shadow>
+                    <ScrollViewer HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled" VerticalScrollBarVisibility="Disabled">
+                        <!-- Select mode -->
                     <StackPanel x:Name="HeaderSelect"
-                                Grid.Column="3"
+                                HorizontalAlignment="Center"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
-                                Spacing="8"
+                                Spacing="3"
                                 Visibility="Collapsed">
                         <TextBlock x:Name="SelectionCountLabel" Text="0 selected"
                                    VerticalAlignment="Center" Margin="0,0,8,0"
-                                   Style="{StaticResource MutedStyle}" />
+                                   FontWeight="SemiBold" FontSize="13" Foreground="{ThemeResource AppAccentBrush}" />
                         <Button x:Name="RestoreBtn" AutomationProperties.Name="Restore"
                                 Padding="12,8" CornerRadius="19"
                                 Background="Transparent" BorderThickness="0"
                                 IsEnabled="False" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE777;" FontSize="18" />
+                                <FontIcon Glyph="&#xE938;" FontSize="18" />
                                 <TextBlock Text="Restore" VerticalAlignment="Center" FontSize="14" />
                             </StackPanel>
                         </Button>
@@ -534,7 +844,7 @@
                         </Button>
                         <Button x:Name="DeleteBtn" AutomationProperties.Name="Move to Trash"
                                 Padding="12,8" CornerRadius="19"
-                                Background="#E03A3A" Foreground="White"
+                                Background="Transparent" Foreground="{ThemeResource LibraryDangerBrush}"
                                 BorderThickness="0" IsEnabled="False">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xe872;" FontSize="18" />
@@ -549,7 +859,7 @@
                             <FontIcon Glyph="&#xE5D3;" FontSize="18"
                                       FontFamily="{StaticResource MaterialIconsFamily}" />
                             <Button.Flyout>
-                                <MenuFlyout Placement="Bottom" ShouldConstrainToRootBounds="True">
+                                <MenuFlyout Placement="Top" ShouldConstrainToRootBounds="True">
                                     <MenuFlyoutItem x:Name="SelectAllItem" Text="Select all (Ctrl+A)">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xe162;" FontFamily="{StaticResource MaterialIconsFamily}" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
@@ -569,312 +879,29 @@
                                 Padding="12,8" CornerRadius="19"
                                 ToolTipService.ToolTip="Done selecting (Esc)">
                             <Grid>
-                                <TextBlock x:Name="CancelSelectText" Text="Cancel" FontSize="14" />
+                                <TextBlock x:Name="CancelSelectText" Text="Done" FontSize="14" />
                                 <FontIcon x:Name="CancelSelectIcon" Glyph="&#xe5cd;" FontSize="18"
                                           FontFamily="{StaticResource MaterialIconsFamily}" Visibility="Collapsed" />
                             </Grid>
                         </Button>
                     </StackPanel>
-
-                </Grid>
-            </Border>
-
-            <!-- Notes area -->
-            <Grid Grid.Row="1">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- Shown once an update has been downloaded and staged. -->
-                <InfoBar x:Name="UpdateInfoBar"
-                         Grid.Row="0"
-                         Margin="24,12,24,0"
-                         Severity="Success"
-                         Title="Update ready"
-                         IsOpen="False">
-                    <InfoBar.ActionButton>
-                        <Button x:Name="UpdateRestartBtn" Content="Restart and update" Click="UpdateRestart_Click" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-
-                <!-- Section header: title + sort bar -->
-                <Grid Grid.Row="1" Padding="24,18,24,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="SectionTitle" Text="All notes"
-                               Style="{StaticResource H1Style}"
-                               TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,0,12,0"
-                               VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="{ThemeResource AppSurfaceVariantBrush}"
-                                CornerRadius="17" Padding="2">
-                            <StackPanel Orientation="Horizontal" Spacing="1">
-                                <!-- Clicking the active option flips the direction; the
-                                     arrow (shown only on the active one) says which way. -->
-                                <Button x:Name="SortByDateBtn" AutomationProperties.Name="Sort by date" Padding="12,6" CornerRadius="15"
-                                        Background="{ThemeResource AppSurfaceBrush}" BorderThickness="0">
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock Text="Date" FontSize="13" VerticalAlignment="Center" />
-                                        <FontIcon x:Name="SortDateArrow" FontSize="14"
-                                                  FontFamily="{StaticResource MaterialIconsFamily}" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="SortByNameBtn" AutomationProperties.Name="Sort by name" Padding="12,6" CornerRadius="15"
-                                        Background="Transparent" BorderThickness="0">
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock Text="Name" FontSize="13" VerticalAlignment="Center" />
-                                        <FontIcon x:Name="SortNameArrow" FontSize="14"
-                                                  FontFamily="{StaticResource MaterialIconsFamily}" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="SortByFolderBtn" AutomationProperties.Name="Sort by folder" Padding="12,6" CornerRadius="15"
-                                        Background="Transparent" BorderThickness="0">
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock Text="Folder" FontSize="13" VerticalAlignment="Center" />
-                                        <FontIcon x:Name="SortFolderArrow" FontSize="14"
-                                                  FontFamily="{StaticResource MaterialIconsFamily}" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Content: search results inside notes, empty hint + notes grid -->
-                <Grid Grid.Row="2">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <!-- Matches inside notes (handwriting, PDF text, text boxes).
-                         Shown while the search box has text. -->
-                    <StackPanel Grid.Row="0">
-                    <!-- Continue where you left off: recently opened notes + page. -->
-                    <StackPanel x:Name="ContinuePanel" Visibility="Collapsed" Margin="24,10,24,0" Spacing="6">
-                        <TextBlock Text="Continue where you left off" FontSize="13"
-                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                        <StackPanel x:Name="ContinueList" Orientation="Horizontal" Spacing="10" />
-                    </StackPanel>
-                    <Border x:Name="ContentResultsPanel" Visibility="Collapsed" Margin="24,12,24,0"
-                            Background="{ThemeResource AppSurfaceBrush}"
-                            BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1"
-                            CornerRadius="14" Padding="6">
-                        <StackPanel>
-                            <Grid Padding="10,6,10,4" ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="ContentResultsTitle" Text="Inside your notes"
-                                           FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <ProgressRing x:Name="IndexingRing" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
-                                    <TextBlock x:Name="ContentResultsStatus" FontSize="12"
-                                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                </StackPanel>
-                            </Grid>
-                            <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="ContentResultsList" Spacing="2" />
-                            </ScrollViewer>
-                        </StackPanel>
-                    </Border>
-                    </StackPanel>
-
-                    <!-- Empty state (hidden when notes exist) -->
-                    <StackPanel x:Name="EmptyHint" Grid.Row="1"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Center"
-                                Spacing="6"
-                                Visibility="Collapsed">
-                        <TextBlock x:Name="EmptyHintTitle" Text="No notes"
-                                   HorizontalAlignment="Center"
-                                   FontSize="16"
-                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                        <TextBlock x:Name="EmptyHintSubtitle" Text="Tap New note to add one."
-                                   HorizontalAlignment="Center"
-                                   FontSize="13"
-                                   Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                   Opacity="0.55" />
-                    </StackPanel>
-
-                    <!-- Notes grid -->
-                    <ScrollViewer Grid.Row="1" Padding="24,12,24,24">
-                        <StackPanel>
-                        <!-- The folders inside the open one, as wide as the note cards below. -->
-                        <ItemsRepeater x:Name="SubfolderList" Visibility="Collapsed" Margin="0,0,0,16">
-                            <ItemsRepeater.Layout>
-                                <UniformGridLayout MinItemWidth="176" MinItemHeight="52" ItemsStretch="None"
-                                                   MinColumnSpacing="12" MinRowSpacing="12" ItemsJustification="Start" />
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Width="176" Height="52" Padding="14,0,12,0" CornerRadius="12"
-                                            Background="{ThemeResource AppSurfaceBrush}"
-                                            BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1"
-                                            HorizontalContentAlignment="Stretch"
-                                            AutomationProperties.Name="{Binding Name}"
-                                            Click="Subfolder_Click" RightTapped="Subfolder_RightTapped"
-                                            AllowDrop="True" DragOver="Subfolder_DragOver" Drop="Subfolder_Drop">
-                                        <Grid ColumnSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <FontIcon Glyph="{Binding Glyph}" FontSize="20"
-                                                      FontFamily="{StaticResource MaterialIconsFamily}"
-                                                      Foreground="{Binding ColorBrush}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Name}"
-                                                       FontSize="13" FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       IsTextTrimmedChanged="FolderName_IsTextTrimmedChanged"
-                                                       Foreground="{ThemeResource AppTextPrimaryBrush}"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                        <GridView x:Name="RecentList"
-                                  SelectionMode="None"
-                                  IsItemClickEnabled="True"
-                                  CanDragItems="True"
-                                  IsMultiSelectCheckBoxEnabled="False"
-                                  ItemContainerStyle="{StaticResource NoteCardContainerStyle}"
-                                  ItemClick="RecentList_ItemClick">
-                            <GridView.ItemContainerTransitions>
-                                <TransitionCollection>
-                                    <AddDeleteThemeTransition />
-                                    <EntranceThemeTransition IsStaggeringEnabled="True" />
-                                </TransitionCollection>
-                            </GridView.ItemContainerTransitions>
-                            <GridView.ItemTemplate>
-                                <DataTemplate>
-                                    <!-- Transparent (not null) background: the "New..." card's
-                                         dashed rectangle has no fill, so without this the card
-                                         interior is a hit-test hole and hover only fires on the
-                                         icon/text. -->
-                                    <Grid Width="176" Height="262" Background="Transparent">
-
-                                        <!-- Regular note card -->
-                                        <Border Background="{ThemeResource AppSurfaceBrush}"
-                                                BorderBrush="{ThemeResource AppBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="14"
-                                                Visibility="{Binding NormalCardVisibility}"
-                                                PointerEntered="Card_PointerEntered"
-                                                PointerExited="Card_PointerExited">
-                                            <Border.Shadow>
-                                                <ThemeShadow />
-                                            </Border.Shadow>
-                                            <Grid>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="*" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-
-                                                <!-- Page preview: fills the card. -->
-                                                <Grid Grid.Row="0" Padding="10,12,10,4">
-                                                    <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                            CornerRadius="3"
-                                                            BorderBrush="{ThemeResource AppBorderBrush}"
-                                                            BorderThickness="1"
-                                                            Background="White">
-                                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
-                                                    </Border>
-                                                    <!-- Pin: always shown when pinned, otherwise on hover. -->
-                                                    <Button x:Name="PinBtn" Click="PinButton_Click" Tag="{Binding Path}"
-                                                            Opacity="{Binding PinOpacity}"
-                                                            HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                            Width="28" Height="28" Padding="0" CornerRadius="14"
-                                                            BorderThickness="0" Background="{Binding PinBackground}"
-                                                            ToolTipService.ToolTip="{Binding PinTooltip}"
-                                                            AutomationProperties.Name="{Binding PinTooltip}">
-                                                        <FontIcon Glyph="&#xF10D;" FontSize="15"
-                                                                  FontFamily="{StaticResource MaterialIconsFamily}"
-                                                                  Foreground="{Binding PinForeground}" />
-                                                    </Button>
-                                                </Grid>
-
-                                                <StackPanel Grid.Row="1"
-                                                            Padding="10,4,10,10"
-                                                            Spacing="2">
-                                                    <TextBlock FontWeight="SemiBold"
-                                                               FontSize="13"
-                                                               TextTrimming="CharacterEllipsis">
-                                                        <Run Text="{Binding Title}" /><Run Text="{Binding TitleHint}"
-                                                             FontWeight="Normal"
-                                                             Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                                    </TextBlock>
-                                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                                        <FontIcon Glyph="&#xE415;" FontSize="13"
-                                                                  FontFamily="{StaticResource MaterialIconsFamily}"
-                                                                  Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                                                  Visibility="{Binding PdfIconVisibility}"
-                                                                  ToolTipService.ToolTip="Imported PDF" />
-                                                        <TextBlock Text="{Binding DateAndPages}"
-                                                                   FontSize="11"
-                                                                   Style="{StaticResource MutedStyle}"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                    <!-- Folder chip: colored for a folder, muted "No folder" otherwise. -->
-                                                    <Border HorizontalAlignment="Left" Margin="0,3,0,0"
-                                                            Padding="6,1,7,2" CornerRadius="6"
-                                                            Background="{Binding FolderChipBrush}"
-                                                            ToolTipService.ToolTip="{Binding FolderTooltip}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                                            <FontIcon Glyph="{Binding FolderGlyph}" FontSize="12"
-                                                                      FontFamily="{StaticResource MaterialIconsFamily}"
-                                                                      Foreground="{Binding FolderTextBrush}" />
-                                                            <TextBlock Text="{Binding FolderDisplay}" FontSize="11"
-                                                                       MaxWidth="128"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{Binding FolderTextBrush}" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <TextBlock Text="{Binding TagsText}" FontSize="11" Margin="1,2,0,0"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Foreground="{ThemeResource AppAccentBrush}"
-                                                               Visibility="{Binding TagsVisibility}"
-                                                               ToolTipService.ToolTip="{Binding TagsText}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-
-                                        <!-- "New note" card: one quiet dashed outline with a + and label. -->
-                                        <Grid Visibility="{Binding NewCardVisibility}">
-                                            <Rectangle Stroke="{ThemeResource AppTextSecondaryBrush}"
-                                                       StrokeThickness="1"
-                                                       StrokeDashArray="4,3"
-                                                       RadiusX="14" RadiusY="14"
-                                                       Opacity="0.35" />
-                                            <StackPanel VerticalAlignment="Center"
-                                                        HorizontalAlignment="Center"
-                                                        Spacing="4">
-                                                <FontIcon Glyph="&#xE145;"
-                                                          FontFamily="{StaticResource MaterialIconsFamily}"
-                                                          FontSize="24"
-                                                          HorizontalAlignment="Center"
-                                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                                <TextBlock Text="New note"
-                                                           FontSize="12"
-                                                           Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                                           HorizontalAlignment="Center" />
-                                            </StackPanel>
-                                        </Grid>
-
-                                    </Grid>
-                                </DataTemplate>
-                            </GridView.ItemTemplate>
-                        </GridView>
-                        </StackPanel>
                     </ScrollViewer>
-
-                </Grid>
+                </Border>
+                <Border x:Name="MoveNotice" Grid.Row="1" Margin="12,0,12,18" Padding="16,6,8,6"
+                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Visibility="Collapsed"
+                        Background="{ThemeResource AppToolbarBrush}" BorderBrush="{ThemeResource AppBorderBrush}" BorderThickness="1"
+                        CornerRadius="20" Translation="0,0,18">
+                    <Border.Shadow><ThemeShadow /></Border.Shadow>
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                        <FontIcon Glyph="&#xE5CA;" FontFamily="{StaticResource MaterialIconsFamily}" FontSize="18" Foreground="{ThemeResource AppAccentBrush}" />
+                        <TextBlock Grid.Column="1" x:Name="MoveMessage" VerticalAlignment="Center" MaxWidth="370"
+                                   TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                        <Button Grid.Column="2" x:Name="UndoMove" Content="Undo" Style="{StaticResource LibraryAction}" Foreground="{ThemeResource AppAccentBrush}" />
+                        <Button Grid.Column="3" x:Name="DismissMove" Style="{StaticResource LibraryAction}" AutomationProperties.Name="Dismiss">
+                            <FontIcon Glyph="&#xE5CD;" FontFamily="{StaticResource MaterialIconsFamily}" FontSize="16" />
+                        </Button>
+                    </Grid>
+                </Border>
             </Grid>
         </Grid>
     </Grid>
