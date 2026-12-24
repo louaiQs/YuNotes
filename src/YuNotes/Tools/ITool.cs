@@ -11,4 +11,5 @@ public interface ITool
     void OnPointerDown(EditorContext ctx, Vector2 p, float pressure);
     void OnPointerMove(EditorContext ctx, Vector2 p, float pressure);
     void OnPointerUp(EditorContext ctx, Vector2 p, float pressure);
+    void Cancel(EditorContext ctx) { }
 }

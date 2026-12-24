@@ -39,6 +39,16 @@ public sealed class EraserTool : ITool
         }
     }
 
+    public void Cancel(EditorContext ctx)
+    {
+        _down = false;
+        if (_mutatedDuringGesture)
+        {
+            _mutatedDuringGesture = false;
+            ctx.Mutated?.Invoke();
+        }
+    }
+
     // Cached per-stroke bboxes gate the point scans below: hit-testing
     // otherwise reads every point of every stroke on the page for every
     // eraser sample. Stamped by count + endpoints — every in-place mutation

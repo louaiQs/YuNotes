@@ -18,6 +18,11 @@ public enum ToolbarSize { Small = 0, Normal = 1, Large = 2 }
 // force the theme regardless of the OS. Maps to ElementTheme on the window root.
 public enum AppThemeMode { System = 0, Light = 1, Dark = 2 }
 
+// Touch input mode on the drawing canvas: Standard preserves native touch
+// navigation; CapacitiveStylus lets one finger or a passive capacitive stylus
+// draw while two fingers pan and zoom.
+public enum TouchInputMode { Standard = 0, CapacitiveStylus = 1 }
+
 public sealed class PenFavorite
 {
     public string ColorHex { get; set; } = "#FF1B1F2A";
@@ -75,6 +80,7 @@ public sealed class AppSettings
     public bool PalmRejectionEnabled { get; set; } = true;
     public bool IgnoreTouchWhilePenActive { get; set; } = true;
     public int PalmRejectionGraceMs { get; set; } = 500;
+    public TouchInputMode TouchInputMode { get; set; } = TouchInputMode.Standard;
 
     // Default tool settings
     public float DefaultPenWidth { get; set; } = 2.5f;

@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using YuNotes.Input;
 using YuNotes.Models;
 using YuNotes.Rendering;
@@ -20,6 +23,7 @@ public sealed partial class InkCanvasControl : UserControl
     private readonly List<PageCanvas> _pageCanvases = new();
     private PalmRejection? _palm;
     private PenButtonRouter? _router;
+    private TouchInputController? _touchInput;
     private PageRenderer? _renderer;
     private Dictionary<PenButtonAction, ITool> _buttonTools = new();
 
@@ -72,30 +76,35 @@ public sealed partial class InkCanvasControl : UserControl
 
         // ScrollViewer's DirectManipulation tracker grabs pen input for panning before
         // the inner PageCanvas can capture it for drawing. Suppress manipulation-based
-        // pan/zoom while a pen is in contact and restore on release. Touch is NOT
-        // suppressed so pinch-zoom and two-finger pan still work via DM.
+        // pan/zoom while a pen is in contact and restore on release. In Standard Mode,
+        // touch is NOT suppressed so pinch-zoom and two-finger pan work via DM; in
+        // Capacitive Stylus Mode, TouchInputController manages single-touch draw vs
+        // two-finger navigation.
         AddHandler(PointerPressedEvent, new PointerEventHandler(OnAnyPointerPressed), handledEventsToo: true);
+        AddHandler(PointerMovedEvent, new PointerEventHandler(OnAnyPointerMoved), handledEventsToo: true);
         AddHandler(PointerReleasedEvent, new PointerEventHandler(OnAnyPointerEnded), handledEventsToo: true);
         AddHandler(PointerCanceledEvent, new PointerEventHandler(OnAnyPointerEnded), handledEventsToo: true);
-        AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnAnyPointerEnded), handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnAnyPointerCaptureLost), handledEventsToo: true);
 
     }
 
     private readonly HashSet<uint> _suppressPointers = new();
+    private readonly Dictionary<uint, Pointer> _activeTouchPointers = new();
+    private readonly HashSet<uint> _touchPendingNavTransfer = new();
+    private PageCanvas? _touchDrawOwner;
+    private bool _touchManipulationSuppressed;
+    private bool _touchNavCaptured;
+    private bool _touchNavScrollUnlocked;
     private bool _suppressing;
     private ScrollMode _savedHScroll;
     private ScrollMode _savedVScroll;
     private ZoomMode _savedZoom;
 
-    private void OnAnyPointerPressed(object sender, PointerRoutedEventArgs e)
+    private bool IsCapacitiveActive => _touchInput is { IsCapacitiveMode: true } && !Context.EditingSuspended;
+
+    private void SuppressScrollerForPointer(uint pointerId)
     {
-        var type = e.Pointer.PointerDeviceType;
-        // Suppress ScrollViewer pan/zoom for pen always; also suppress for touch
-        // when the "Page Width" tool is active so finger drag on the handles works.
-        bool isPen = type == Microsoft.UI.Input.PointerDeviceType.Pen;
-        bool isExtendTouch = type == Microsoft.UI.Input.PointerDeviceType.Touch && ExtendModeActive;
-        if (!isPen && !isExtendTouch) return;
-        if (!_suppressPointers.Add(e.Pointer.PointerId)) return;
+        if (!_suppressPointers.Add(pointerId)) return;
         if (_suppressing) return;
         _savedHScroll = Scroller.HorizontalScrollMode;
         _savedVScroll = Scroller.VerticalScrollMode;
@@ -104,6 +113,282 @@ public sealed partial class InkCanvasControl : UserControl
         Scroller.VerticalScrollMode = ScrollMode.Disabled;
         Scroller.ZoomMode = ZoomMode.Disabled;
         _suppressing = true;
+    }
+
+    private void ReleaseScrollerForPointer(uint pointerId)
+    {
+        if (!_suppressPointers.Remove(pointerId)) return;
+        if (_suppressPointers.Count > 0 || !_suppressing) return;
+        RestoreScrollerModes();
+    }
+
+    private void RestoreScrollerModes()
+    {
+        if (!_suppressing && !_touchNavScrollUnlocked) return;
+        Scroller.HorizontalScrollMode = _savedHScroll;
+        Scroller.VerticalScrollMode = _savedVScroll;
+        Scroller.ZoomMode = _zoomLocked ? ZoomMode.Disabled : _savedZoom;
+        _suppressing = false;
+        _touchNavScrollUnlocked = false;
+    }
+
+    private void SetTouchManipulationSuppressed(bool suppressed)
+    {
+        if (_touchManipulationSuppressed == suppressed) return;
+        _touchManipulationSuppressed = suppressed;
+        var mode = suppressed
+            ? ManipulationModes.TranslateX | ManipulationModes.TranslateY | ManipulationModes.Scale
+            : ManipulationModes.System;
+        ContentRoot.ManipulationMode = mode;
+        foreach (var pc in _pageCanvases) pc.ManipulationMode = mode;
+    }
+
+    private bool IsInsideInteractiveControl(DependencyObject? source)
+    {
+        var cur = source;
+        while (cur is not null && !ReferenceEquals(cur, this) && cur is not PageCanvas)
+        {
+            if (cur is ButtonBase or RangeBase or ScrollBar or TextBox or RichEditBox or Thumb or ToggleSwitch)
+                return true;
+            cur = VisualTreeHelper.GetParent(cur);
+        }
+        return false;
+    }
+
+    private bool IsOverlayControlPointer(uint pointerId)
+    {
+        foreach (var pc in _pageCanvases)
+            if (pc.OwnsOverlayControlPointer(pointerId)) return true;
+        return false;
+    }
+
+    private System.Numerics.Vector2 ViewportPosOf(PointerRoutedEventArgs e)
+    {
+        var pt = e.GetCurrentPoint(Scroller).Position;
+        return new System.Numerics.Vector2((float)pt.X, (float)pt.Y);
+    }
+
+    private TouchViewportSnapshot CaptureTouchViewportSnapshot()
+    {
+        double z = Scroller.ZoomFactor > 0 ? Scroller.ZoomFactor : 1.0;
+        double originX = -Scroller.HorizontalOffset;
+        double originY = -Scroller.VerticalOffset;
+        try
+        {
+            var pt = ContentRoot.TransformToVisual(Scroller).TransformPoint(new Windows.Foundation.Point(0, 0));
+            originX = pt.X;
+            originY = pt.Y;
+        }
+        catch { }
+
+        double maxUnzoomedBottom = double.PositiveInfinity;
+        if (!PullDisabled && _pullZone is not null)
+        {
+            try
+            {
+                maxUnzoomedBottom = _pullZone.TransformToVisual(ContentRoot)
+                    .TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            }
+            catch { }
+        }
+
+        return new TouchViewportSnapshot(
+            Scroller.HorizontalOffset,
+            Scroller.VerticalOffset,
+            z,
+            Scroller.ViewportWidth,
+            Scroller.ViewportHeight,
+            Scroller.ExtentWidth,
+            Scroller.ExtentHeight,
+            originX,
+            originY,
+            Scroller.MinZoomFactor,
+            Scroller.MaxZoomFactor,
+            maxUnzoomedBottom);
+    }
+
+    private void OnPageTouchDrawStarted(uint pointerId, PageCanvas owner, PointerRoutedEventArgs e)
+    {
+        if (_touchInput is null) return;
+        _touchDrawOwner = owner;
+        _activeTouchPointers[pointerId] = e.Pointer;
+        _touchInput.RecordDrawingContact(pointerId, ViewportPosOf(e));
+    }
+
+    private void EnterTouchNavigation()
+    {
+        // Mark pointers before cancelling PageCanvas so the resulting
+        // PointerCaptureLost events don't drop active touch contacts.
+        foreach (var id in _activeTouchPointers.Keys)
+            _touchPendingNavTransfer.Add(id);
+
+        _touchDrawOwner?.CancelActiveTouchGesture();
+        _touchDrawOwner = null;
+
+        var deadIds = new List<uint>();
+        foreach (var (id, ptr) in _activeTouchPointers)
+        {
+            if (!ptr.IsInContact) { deadIds.Add(id); continue; }
+            try { CapturePointer(ptr); }
+            catch { }
+        }
+        _touchNavCaptured = true;
+        foreach (var dead in deadIds) EndTouchPointer(dead);
+
+        if (_touchInput is not { State: TouchGestureState.Navigation }) return;
+
+        // Keep ManipulationMode without System so DirectManipulation cannot
+        // hijack the contacts, while unlocking ScrollViewer so ChangeView works.
+        if (!_touchNavScrollUnlocked && !_touchInput.HasActivePen && !ExtendModeActive)
+        {
+            if (!_suppressing)
+            {
+                _savedHScroll = Scroller.HorizontalScrollMode;
+                _savedVScroll = Scroller.VerticalScrollMode;
+                _savedZoom = Scroller.ZoomMode;
+                _suppressing = true;
+            }
+            Scroller.HorizontalScrollMode = ScrollMode.Enabled;
+            Scroller.VerticalScrollMode = ScrollMode.Enabled;
+            Scroller.ZoomMode = _zoomLocked ? ZoomMode.Disabled : ZoomMode.Enabled;
+            _touchNavScrollUnlocked = true;
+        }
+        _touchInput.UpdateViewportAnchor(CaptureTouchViewportSnapshot());
+    }
+
+    private void OnAnyPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var type = e.Pointer.PointerDeviceType;
+        var id = e.Pointer.PointerId;
+
+        if (_touchInput is not null && _touchInput.DrawingPointerId != id && _touchInput.SyncMode())
+            ResetInputState();
+
+        if (type == PointerDeviceType.Pen)
+        {
+            _touchInput?.OnPenPressed(id);
+            SuppressScrollerForPointer(id);
+            return;
+        }
+
+        if (type != PointerDeviceType.Touch) return;
+
+        if (ExtendModeActive)
+        {
+            SuppressScrollerForPointer(id);
+            return;
+        }
+
+        if (!IsCapacitiveActive || _touchInput is null) return;
+
+        // Let buttons, scrollbars, and inline text editors handle touch normally.
+        if (IsInsideInteractiveControl(e.OriginalSource as DependencyObject)) return;
+
+        // Let the ruler and page-extension handles manage their own single-finger drag
+        // while still suppressing ScrollViewer pan/zoom so the drag stays smooth.
+        if (IsOverlayControlPointer(id))
+        {
+            SuppressScrollerForPointer(id);
+            return;
+        }
+
+        // If PageCanvas already accepted this contact for single-touch drawing
+        // (child event fired first), just record its Pointer and suppress DM.
+        if (_touchInput.DrawingPointerId == id && _touchInput.State == TouchGestureState.Drawing)
+        {
+            _activeTouchPointers[id] = e.Pointer;
+            SuppressScrollerForPointer(id);
+            SetTouchManipulationSuppressed(true);
+            Scroller.CancelDirectManipulations();
+            return;
+        }
+
+        _activeTouchPointers[id] = e.Pointer;
+        SuppressScrollerForPointer(id);
+        SetTouchManipulationSuppressed(true);
+        Scroller.CancelDirectManipulations();
+
+        var outcome = _touchInput.OnTouchPressed(
+            id,
+            ViewportPosOf(e),
+            Context.EditingSuspended,
+            palmAccepted: true,
+            allowSingleTouchDraw: false,
+            CaptureTouchViewportSnapshot());
+
+        if (outcome == TouchPressOutcome.EnterNavigation)
+            EnterTouchNavigation();
+        else if (outcome == TouchPressOutcome.Ignore && _touchInput.HasActivePen)
+        {
+            _activeTouchPointers.Remove(id);
+            ReleaseScrollerForPointer(id);
+            if (_activeTouchPointers.Count == 0) SetTouchManipulationSuppressed(false);
+        }
+        else if (_touchInput.State == TouchGestureState.Navigation && e.Pointer.IsInContact)
+        {
+            try { CapturePointer(e.Pointer); }
+            catch { }
+        }
+    }
+
+    private void OnAnyPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType != PointerDeviceType.Touch) return;
+        if (_touchInput is null) return;
+        if (_touchInput.SyncMode()) { ResetInputState(); return; }
+
+        var id = e.Pointer.PointerId;
+        if (!_activeTouchPointers.ContainsKey(id)) return;
+
+        var pt = e.GetCurrentPoint(Scroller);
+        if (!pt.IsInContact)
+        {
+            EndTouchPointer(id);
+            return;
+        }
+
+        var pos = new System.Numerics.Vector2((float)pt.Position.X, (float)pt.Position.Y);
+        if (_touchInput.OnTouchMoved(id, pos, CaptureTouchViewportSnapshot(), _zoomLocked, out var cmd)
+            && cmd is { } c)
+        {
+            Scroller.ChangeView(
+                c.HorizontalOffset,
+                c.VerticalOffset,
+                _zoomLocked ? null : c.ZoomFactor,
+                disableAnimation: true);
+        }
+    }
+
+    private void EndTouchPointer(uint pointerId)
+    {
+        bool tracked = _activeTouchPointers.Remove(pointerId);
+        if (tracked && _touchInput is not null)
+        {
+            var outcome = _touchInput.OnTouchEnded(pointerId, CaptureTouchViewportSnapshot());
+            if (outcome == TouchReleaseOutcome.EndSingleTouchDraw)
+                _touchDrawOwner = null;
+            if (outcome == TouchReleaseOutcome.EnterCooldown && _touchNavScrollUnlocked && !_touchInput.HasActivePen && !ExtendModeActive)
+            {
+                Scroller.HorizontalScrollMode = ScrollMode.Disabled;
+                Scroller.VerticalScrollMode = ScrollMode.Disabled;
+                Scroller.ZoomMode = ZoomMode.Disabled;
+                _touchNavScrollUnlocked = false;
+            }
+            if (outcome == TouchReleaseOutcome.ResetToIdle)
+            {
+                _touchDrawOwner = null;
+                _touchPendingNavTransfer.Clear();
+                if (_touchNavCaptured)
+                {
+                    _touchNavCaptured = false;
+                    ReleasePointerCaptures();
+                }
+                SetTouchManipulationSuppressed(false);
+            }
+        }
+        ReleaseScrollerForPointer(pointerId);
+        if (_activeTouchPointers.Count == 0 && _touchManipulationSuppressed)
+            SetTouchManipulationSuppressed(false);
     }
 
     /// <summary>
@@ -115,24 +400,50 @@ public sealed partial class InkCanvasControl : UserControl
     public void ResetInputState()
     {
         _suppressPointers.Clear();
-        if (_suppressing)
+        _activeTouchPointers.Clear();
+        _touchPendingNavTransfer.Clear();
+        _touchDrawOwner = null;
+        _touchInput?.Reset();
+        if (_touchNavCaptured)
         {
-            Scroller.HorizontalScrollMode = _savedHScroll;
-            Scroller.VerticalScrollMode = _savedVScroll;
-            Scroller.ZoomMode = _savedZoom;
-            _suppressing = false;
+            _touchNavCaptured = false;
+            ReleasePointerCaptures();
         }
+        SetTouchManipulationSuppressed(false);
+        RestoreScrollerModes();
         foreach (var pc in _pageCanvases) pc.ResetInputState();
     }
 
     private void OnAnyPointerEnded(object sender, PointerRoutedEventArgs e)
     {
-        if (!_suppressPointers.Remove(e.Pointer.PointerId)) return;
-        if (_suppressPointers.Count > 0 || !_suppressing) return;
-        Scroller.HorizontalScrollMode = _savedHScroll;
-        Scroller.VerticalScrollMode = _savedVScroll;
-        Scroller.ZoomMode = _savedZoom;
-        _suppressing = false;
+        var id = e.Pointer.PointerId;
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Pen)
+        {
+            _touchInput?.OnPenEnded(id);
+            ReleaseScrollerForPointer(id);
+            return;
+        }
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        {
+            EndTouchPointer(id);
+            return;
+        }
+        ReleaseScrollerForPointer(id);
+    }
+
+    private void OnAnyPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        var id = e.Pointer.PointerId;
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        {
+            // Ignore capture loss fired by PageCanvas while transferring touch
+            // capture to InkCanvasControl for two-finger navigation.
+            if (_touchPendingNavTransfer.Remove(id) && !ReferenceEquals(e.OriginalSource, this))
+                return;
+            if (_touchInput?.State == TouchGestureState.Navigation && !ReferenceEquals(e.OriginalSource, this))
+                return;
+        }
+        OnAnyPointerEnded(sender, e);
     }
 
     public void Bind(Document doc, AppSettings settings, PageRenderer renderer)
@@ -149,6 +460,7 @@ public sealed partial class InkCanvasControl : UserControl
         SeamlessPages = settings.SeamlessPages;
         _palm = new PalmRejection(settings);
         _router = new PenButtonRouter(settings);
+        _touchInput = new TouchInputController(settings);
         _buttonTools = new Dictionary<PenButtonAction, ITool>
         {
             [PenButtonAction.Eraser] = new EraserTool(),
@@ -232,6 +544,10 @@ public sealed partial class InkCanvasControl : UserControl
             canvas.SpaceDragCompleted += OnSpaceDragCompleted;
             canvas.TapeToggled += t => TapeToggled?.Invoke(this, t);
             canvas.ExtendModeActive = ExtendModeActive;
+            canvas.TouchInput = _touchInput;
+            canvas.TouchDrawStarted = OnPageTouchDrawStarted;
+            if (_touchManipulationSuppressed)
+                canvas.ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.TranslateY | ManipulationModes.Scale;
             PagesPanel.Children.Add(canvas);
             _pageCanvases.Add(canvas);
         }

@@ -93,6 +93,13 @@ public sealed class ShapeTool : ITool
         }
     }
 
+    public void Cancel(EditorContext ctx)
+    {
+        _active = null;
+        ctx.ActiveShape = null;
+        ctx.InvalidateLive?.Invoke();
+    }
+
     // Derives triangle vertices from a bbox drag so the shape is always a
     // sensible upward-pointing triangle:
     //   V1 (X1,Y1) = apex         — center of the top edge

@@ -376,6 +376,14 @@
                         </StackPanel>
                         <Border Style="{StaticResource GroupCardStyle}">
                             <StackPanel>
+                                <controls:SettingRow Title="Capacitive Stylus Mode" SettingKey="touchmode"
+                                                     Description="Use one finger or a capacitive stylus to draw. Use two fingers to pan and zoom."
+                                                     Keywords="capacitive passive stylus touch draw finger pen mode navigation">
+                                    <ComboBox x:Name="TouchModeCombo" Width="220">
+                                        <ComboBoxItem Content="Standard Mode" />
+                                        <ComboBoxItem Content="Capacitive Stylus Mode" />
+                                    </ComboBox>
+                                </controls:SettingRow>
                                 <controls:SettingRow Title="Palm rejection" SettingKey="palm"
                                                      Description="Ignore your hand resting on the screen while you write."
                                                      Keywords="palm hand touch">

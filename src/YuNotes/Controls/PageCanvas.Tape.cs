@@ -88,6 +88,7 @@ public sealed partial class PageCanvas
         try
         {
             if (e.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Touch) return;   // pen/mouse: press path
+            if (TouchInput is { IsCapacitiveMode: true } && !Context.EditingSuspended) return;   // capacitive mode already handled on press/release
             var pos = e.GetPosition(this);
             if (TapeAt(new Vector2((float)pos.X, (float)pos.Y)) is { } tape)
             {

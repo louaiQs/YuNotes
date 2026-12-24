@@ -65,7 +65,12 @@ public sealed partial class PageCanvas : ContentControl
 
     private readonly Dictionary<string, CanvasBitmap> _imageCache = new();
     private uint? _capturedPointerId;
+    private bool _capturedIsTouch;
     private ITool? _activeTool;
+    internal TouchInputController? TouchInput { get; set; }
+    internal Action<uint, PageCanvas, PointerRoutedEventArgs>? TouchDrawStarted { get; set; }
+    internal bool OwnsOverlayControlPointer(uint pointerId) =>
+        _rulerDragPtrId == pointerId || _rulerRotPtrId == pointerId || _extendDragPtrId == pointerId;
     // True while a pointer gesture (stroke, drag, pan…) is in flight on this
     // page. EditorPage's autosave defers while any page is being interacted
     // with so a save can't stall the UI thread mid-stroke.
@@ -152,6 +157,7 @@ public sealed partial class PageCanvas : ContentControl
             // Lost without a release (see ResetInputState) → end the gesture cleanly.
             if (_capturedPointerId is not null) ResetInputState();
             _capturedPointerId = null;
+            _capturedIsTouch = false;
             Canvas.SetZIndex(this, 0);
         };
         // Eraser range preview: leave the page → hide; press/lift → re-evaluate

@@ -70,6 +70,14 @@ public sealed class RectSelectTool : ITool
         ctx.InvalidateLive?.Invoke(); // remove the overlay marquee
         SelectionToolHelpers.InvalidateChrome(ctx, selBounds);
     }
+
+    public void Cancel(EditorContext ctx)
+    {
+        _down = false;
+        ctx.SelectionRect = null;
+        ctx.LastDrawnRectSelection = null;
+        ctx.InvalidateLive?.Invoke();
+    }
 }
 
 internal static class SelectionToolHelpers
@@ -171,6 +179,13 @@ public sealed class LassoTool : ITool
         ctx.SelectionLasso = null;    // clear marquee
         ctx.InvalidateLive?.Invoke(); // remove the overlay lasso
         SelectionToolHelpers.InvalidateChrome(ctx, selBounds);
+    }
+
+    public void Cancel(EditorContext ctx)
+    {
+        _down = false;
+        ctx.SelectionLasso = null;
+        ctx.InvalidateLive?.Invoke();
     }
 }
 

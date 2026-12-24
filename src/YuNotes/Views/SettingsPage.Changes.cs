@@ -145,6 +145,7 @@ public sealed partial class SettingsPage
         ["smoothing"]     = (s => $"{s.SmoothingLevel}", s => s.SmoothingLevel = D.SmoothingLevel),
         ["barrel"]        = (s => $"{s.BarrelButtonAction}", s => s.BarrelButtonAction = D.BarrelButtonAction),
         ["snap"]          = (s => $"{s.HoldToSnapEnabled}", s => s.HoldToSnapEnabled = D.HoldToSnapEnabled),
+        ["touchmode"]     = (s => $"{s.TouchInputMode}", s => s.TouchInputMode = D.TouchInputMode),
         ["palm"]          = (s => $"{s.PalmRejectionEnabled}", s => s.PalmRejectionEnabled = D.PalmRejectionEnabled),
         ["ignoretouch"]   = (s => $"{s.IgnoreTouchWhilePenActive}", s => s.IgnoreTouchWhilePenActive = D.IgnoreTouchWhilePenActive),
         ["grace"]         = (s => $"{s.PalmRejectionGraceMs}", s => s.PalmRejectionGraceMs = D.PalmRejectionGraceMs),

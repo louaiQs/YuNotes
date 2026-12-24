@@ -61,8 +61,10 @@ public sealed partial class SettingsPage
         PenSummary.Text = (pressure ? $"Pressure on, full width when pressing {pressWord.Split(' ')[0].ToLowerInvariant()}" : "Pressure off") +
                           $" · Smoothing {smoothName} · Barrel button: {barrel}";
 
-        PalmSummary.Text = !palm ? "Palm rejection off · touch always draws"
-            : $"{(IgnoreTouchToggle.IsOn ? "Touch ignored near the pen" : "Touch allowed near the pen")} · blocked for {graceText} after the pen lifts";
+        string touchModePrefix = TouchModeCombo.SelectedIndex == (int)TouchInputMode.CapacitiveStylus
+            ? "Capacitive Stylus Mode · " : "";
+        PalmSummary.Text = touchModePrefix + (!palm ? "Palm rejection off · touch always draws"
+            : $"{(IgnoreTouchToggle.IsOn ? "Touch ignored near the pen" : "Touch allowed near the pen")} · blocked for {graceText} after the pen lifts");
 
         InkSummary.Text = $"{st.PenPresetColors.Count} pen and {st.HighlighterPresetColors.Count} highlighter colors · " +
                           $"pen {st.DefaultPenWidth:0.#} px, highlighter {st.DefaultHighlighterWidth:0.#} px, eraser {st.DefaultEraserWidth:0.#} px";
@@ -100,7 +102,7 @@ public sealed partial class SettingsPage
             OnChanged(s);
         };
         AutosaveDelayBox.ValueChanged += (s, _) => OnChanged(s);
-        foreach (var cb in new[] { BarrelCombo, ThemeCombo, ToolbarPositionCombo })
+        foreach (var cb in new[] { BarrelCombo, ThemeCombo, ToolbarPositionCombo, TouchModeCombo })
             cb.SelectionChanged += (s, _) => OnChanged(s);
         CurveEditor.CurveChanged += (s, _) => OnChanged(s);
 
@@ -157,6 +159,7 @@ public sealed partial class SettingsPage
             .FirstOrDefault(i => (string)i.Tag == (s.HandwritingLanguage ?? "")) ?? HwLangCombo.Items.FirstOrDefault();
         EmulateTipToggle.IsOn = s.EmulateTipOnButtonPress;
 
+        TouchModeCombo.SelectedIndex = (int)s.TouchInputMode;
         PalmToggle.IsOn = s.PalmRejectionEnabled;
         IgnoreTouchToggle.IsOn = s.IgnoreTouchWhilePenActive;
 
@@ -195,6 +198,7 @@ public sealed partial class SettingsPage
         s.HoldToSnapEnabled = HoldToSnapToggle.IsOn;
         s.EmulateTipOnButtonPress = EmulateTipToggle.IsOn;
 
+        s.TouchInputMode = (TouchInputMode)Math.Max(0, TouchModeCombo.SelectedIndex);
         s.PalmRejectionEnabled = PalmToggle.IsOn;
         s.IgnoreTouchWhilePenActive = IgnoreTouchToggle.IsOn;
 

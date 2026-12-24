@@ -177,6 +177,16 @@ public sealed class PenTool : ITool
         else ctx.Invalidate?.Invoke();
     }
 
+    public void Cancel(EditorContext ctx)
+    {
+        StopHoldTimer();
+        _pendingSnap = null;
+        _snapSourceStroke = null;
+        ctx.ActiveStroke = null;
+        ctx.ActiveShape = null;
+        ctx.InvalidateLive?.Invoke();
+    }
+
     // ── Hold timer ────────────────────────────────────────────────────────────
 
     private void StartHoldTimer(EditorContext ctx, Vector2 anchorPos)
@@ -344,5 +354,11 @@ public sealed class HighlighterTool : ITool
         ctx.InvalidateLive?.Invoke();
         if (ctx.CommitStrokeAt is { } commit) commit(Bbox.OfRendered(committed));
         else ctx.Invalidate?.Invoke();
+    }
+
+    public void Cancel(EditorContext ctx)
+    {
+        ctx.ActiveStroke = null;
+        ctx.InvalidateLive?.Invoke();
     }
 }

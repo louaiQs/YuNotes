@@ -42,7 +42,8 @@ public sealed partial class PageCanvas
     private void UpdateEraserCursor(PointerRoutedEventArgs e)
     {
         bool show = false;
-        if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Touch
+        bool isTouch = e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch;
+        if ((!isTouch || (_capturedIsTouch && _capturedPointerId == e.Pointer.PointerId))
             && !Context.EditingSuspended)
         {
             // Mid-gesture, the tool picked at press time decides; when hovering,

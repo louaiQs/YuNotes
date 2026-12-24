@@ -269,9 +269,10 @@ public sealed partial class InkCanvasControl
     private void ApplyZoomMode()
     {
         var mode = _zoomLocked && !_relockPending ? ZoomMode.Disabled : ZoomMode.Enabled;
-        // While a pen stroke has pan/zoom suspended, change what gets restored.
+        // While a pen stroke has pan/zoom suspended, change what gets restored;
+        // during two-finger navigation keep Scroller.ZoomMode aligned immediately.
         if (_suppressing) _savedZoom = mode;
-        else Scroller.ZoomMode = mode;
+        if (!_suppressing || _touchNavScrollUnlocked) Scroller.ZoomMode = mode;
     }
 
     private void ChangeViewProgrammatic(double? h, double? v, float? zoom)
